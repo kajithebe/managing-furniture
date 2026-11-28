@@ -138,7 +138,7 @@ function MoreActionsCard({ onAction }) {
 }
 
 // onChange(item) puts the item from the server on the page after an action; onReload()
-// loads it again (after Mark returned, whose answer is not the item).
+// loads it again (after Mark returned, whose answer is not the item, and after a conflict).
 function ItemView({ item, onChange, onReload }) {
   const navigate = useNavigate();
   const code = encodeURIComponent(item.code);
@@ -150,9 +150,9 @@ function ItemView({ item, onChange, onReload }) {
     setAction(null);
   }
 
-  // Returned, or returned or changed by someone else meanwhile (404 / 409): show the item as
-  // it is now.
-  function returned() {
+  // After Mark returned, or when someone else borrowed, returned or changed the item while a
+  // pop-up was open (404 / 409): close the pop-up and show the item as it is now.
+  function reload() {
     setAction(null);
     onReload();
   }
@@ -187,13 +187,19 @@ function ItemView({ item, onChange, onReload }) {
       </div>
 
       {action === 'status' && (
-        <ChangeStatusDialog item={item} onSaved={saved} onClose={() => setAction(null)} />
+        <ChangeStatusDialog
+          item={item}
+          onSaved={saved}
+          onConflict={reload}
+          onClose={() => setAction(null)}
+        />
       )}
       {(action === 'location' || action === 'home') && (
         <RoomActionDialog
           action={action}
           item={item}
           onSaved={saved}
+          onConflict={reload}
           onClose={() => setAction(null)}
         />
       )}
@@ -205,8 +211,8 @@ function ItemView({ item, onChange, onReload }) {
             code: item.code,
             homeRoom: item.homeRoom,
           }}
-          onReturned={returned}
-          onConflict={returned}
+          onReturned={reload}
+          onConflict={reload}
           onClose={() => setAction(null)}
         />
       )}

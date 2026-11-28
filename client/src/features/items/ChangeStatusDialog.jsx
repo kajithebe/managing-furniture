@@ -7,7 +7,8 @@ import { MAX_REASON, STATUS_LABELS } from './itemForm.js';
 // M7 "Change status" pop-up (P9, MF-29): the five conditions as radio options with a short
 // description, and a required Reason. The reason is saved in the item history as
 // "NEEDS_REPAIR: Wobbly leg". Opened only while the item is not on loan.
-// onSaved(item) gets the updated item from the server.
+// onSaved(item) gets the updated item from the server; onConflict() is called when the item was
+// borrowed (ITEM_ON_LOAN) or is gone (ITEM_NOT_FOUND) meanwhile.
 const OPTIONS = [
   { value: 'GOOD', label: 'Available', text: 'Ready to borrow' },
   { value: 'NEEDS_REPAIR', label: 'Needs repair', text: 'Can still be borrowed' },
@@ -16,7 +17,10 @@ const OPTIONS = [
   { value: 'DISPOSED', label: 'Disposed', text: 'No longer in use' },
 ];
 
-export default function ChangeStatusDialog({ item, onSaved, onClose }) {
+// Errors after which this pop-up no longer fits the item.
+const ITEM_CHANGED = ['ITEM_ON_LOAN', 'ITEM_NOT_FOUND'];
+
+export default function ChangeStatusDialog({ item, onSaved, onConflict, onClose }) {
   const [condition, setCondition] = useState(item.condition);
   const [reason, setReason] = useState('');
   const [reasonTouched, setReasonTouched] = useState(false);
@@ -36,6 +40,11 @@ export default function ChangeStatusDialog({ item, onSaved, onClose }) {
     try {
       onSaved(await changeItemStatus(item.code, { condition, reason: reason.trim() }));
     } catch (error) {
+      if (ITEM_CHANGED.includes(error.code)) {
+        // Borrowed or gone meanwhile: close and show the item as it is now.
+        onConflict();
+        return;
+      }
       setSaveError(error.message);
       setSaving(false);
     }

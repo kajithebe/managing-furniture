@@ -26,8 +26,13 @@ const ACTIONS = {
   },
 };
 
-// action: 'location' or 'home'. onSaved(item) gets the updated item from the server.
-export default function RoomActionDialog({ action, item, onSaved, onClose }) {
+// Errors after which this pop-up no longer fits the item. ROOM_NOT_FOUND (a room archived
+// meanwhile) is not one of them: the pop-up stays open to choose another room.
+const ITEM_CHANGED = ['ITEM_ON_LOAN', 'ITEM_NOT_FOUND'];
+
+// action: 'location' or 'home'. onSaved(item) gets the updated item from the server;
+// onConflict() is called when the item was borrowed or is gone meanwhile.
+export default function RoomActionDialog({ action, item, onSaved, onConflict, onClose }) {
   const config = ACTIONS[action];
   const startRoom = item[config.room];
   const [lookups, setLookups] = useState(null);
@@ -65,6 +70,11 @@ export default function RoomActionDialog({ action, item, onSaved, onClose }) {
     try {
       onSaved(await config.send(item.code, Number(room.room), reason.trim()));
     } catch (error) {
+      if (ITEM_CHANGED.includes(error.code)) {
+        // Borrowed or gone meanwhile: close and show the item as it is now.
+        onConflict();
+        return;
+      }
       setSaveError(error.message);
       setSaving(false);
     }

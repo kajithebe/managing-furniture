@@ -3,8 +3,7 @@ import { getCodeScheme } from '../../api/codeScheme.js';
 import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
 import LoadError from '../../components/ui/LoadError.jsx';
-import CodeFormatOptions from './CodeFormatOptions.jsx';
-import SegmentChips from './SegmentChips.jsx';
+import CodeFormatBuilder from './CodeFormatBuilder.jsx';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -62,18 +61,7 @@ export default function AssetCodesTab() {
           Current format
           <span className="font-mono text-[15px] text-ink">{format}</span>
         </p>
-        <Card className="mt-4">
-          <h2 className="text-base font-semibold text-ink">Customize code format</h2>
-          <SegmentChips
-            segments={draft.segments}
-            onChange={(segments) => setDraft({ ...draft, segments })}
-          />
-          <CodeFormatOptions
-            separator={draft.separator}
-            numberLength={draft.numberLength}
-            onChange={(change) => setDraft({ ...draft, ...change })}
-          />
-        </Card>
+        <CodeFormatBuilder draft={draft} onChange={setDraft} />
         {changedText && <p className="mt-4 text-xs text-muted">{changedText}</p>}
       </>
     );

@@ -112,6 +112,7 @@ export default function RoomActionDialog({ action, item, onSaved, onClose }) {
           <RoomFields
             id={`item-${action}`}
             legend={config.legend}
+            hideLegend
             campuses={lookups?.campuses ?? []}
             value={room}
             onChange={setRoom}

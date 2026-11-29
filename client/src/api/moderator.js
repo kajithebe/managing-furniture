@@ -55,3 +55,8 @@ export function getContactPreview(loanItemId, options) {
 export function contactBorrower(loanItemId) {
   return api.post(`/moderator/loan-items/${encodeURIComponent(loanItemId)}/contact`, {});
 }
+
+// M3 Loan detail (MF-37): one loan with its borrower and all its items.
+export function getLoanDetail(loanId, options) {
+  return api.get(`/moderator/loans/${encodeURIComponent(loanId)}`, options);
+}

@@ -2,7 +2,7 @@
 // time, the 24 h repeat of the "not yet returned" email and the moderator copy of those emails.
 // The values live in the single Setting row (id 1); every change writes one AuditLog row.
 import { prisma } from '../db.js';
-import { logChange } from './auditService.js';
+import { lastChange, logChange } from './auditService.js';
 
 // The choices on A1: "1, 2, 3, 4, 6, 8 hours; 24 hours" and "15, 30, 60 minutes".
 export const LOAN_HOUR_OPTIONS = [1, 2, 3, 4, 6, 8, 24];
@@ -18,25 +18,6 @@ const LOAN_RULE_FIELDS = {
   ccModeratorsOnOverdue: true,
 };
 
-// A1 "Last changed by Sebastian Lindsten, 5 Nov 2026": the newest loan rules change,
-// or null before the first save (the page then hides the line).
-async function lastChanged() {
-  const row = await prisma.auditLog.findFirst({
-    where: { entity: 'Setting', action: LOAN_RULES_ACTION },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { createdAt: true, actorId: true },
-  });
-  if (!row) {
-    return null;
-  }
-  // AuditLog has no relation to User (only actorId), so the name is read separately.
-  const actor = await prisma.user.findUnique({
-    where: { id: row.actorId },
-    select: { id: true, name: true },
-  });
-  return { at: row.createdAt, by: actor ?? { id: row.actorId, name: null } };
-}
-
 // GET /api/admin/settings
 // → { maxLoanHours, reminderMinutes, repeatOverdueEmail, ccModeratorsOnOverdue, lastChanged }
 export async function getLoanRules() {
@@ -44,7 +25,10 @@ export async function getLoanRules() {
     where: { id: SETTING_ID },
     select: LOAN_RULE_FIELDS,
   });
-  return { ...rules, lastChanged: await lastChanged() };
+  // lastChanged: the newest loan rules change, or null before the first save (A1 then hides
+  // the "Last changed by …" line).
+  const lastChanged = await lastChange({ entity: 'Setting', action: LOAN_RULES_ACTION });
+  return { ...rules, lastChanged };
 }
 
 // PUT /api/admin/settings: saves the four values and the AuditLog row in one transaction.

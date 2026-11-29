@@ -13,7 +13,7 @@ function compare(a, b) {
 // A dashboard table with the sort arrows of M1 (↕ ↑ ↓) on every column header.
 // The rows are sorted in the browser: the dashboard already has all of them, so a click never
 // calls the API again. Before the first click the rows keep the order the API sends.
-// Each column needs sortValue(row): a number (counts, times) or a text (names, rooms).
+// Each sortable column needs sortValue(row): a number (counts, times) or a text (names, rooms).
 export default function SortableTable({ columns, rows, ...tableProps }) {
   const [sort, setSort] = useState({ column: null, order: 'asc' });
 
@@ -35,16 +35,21 @@ export default function SortableTable({ columns, rows, ...tableProps }) {
       )
     : rows;
 
-  const headerColumns = columns.map((column) => ({
-    ...column,
-    header: (
-      <SortButton
-        column={{ key: column.key, label: column.header }}
-        sort={sort}
-        onSort={changeSort}
-      />
-    ),
-  }));
+  // A column without sortValue (e.g. "Actions") keeps a plain header.
+  const headerColumns = columns.map((column) =>
+    column.sortValue
+      ? {
+          ...column,
+          header: (
+            <SortButton
+              column={{ key: column.key, label: column.header }}
+              sort={sort}
+              onSort={changeSort}
+            />
+          ),
+        }
+      : column,
+  );
 
   return <Table columns={headerColumns} rows={sortedRows} {...tableProps} />;
 }

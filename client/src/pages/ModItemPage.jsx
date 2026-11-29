@@ -94,6 +94,17 @@ function CurrentLoanCard({ item, onMarkReturned }) {
           Until {formatDateTime(loan.dueAt)} · in {room}
         </p>
       )}
+      {/* M7 "Open loan detail →": the whole request on M3 (MF-37). */}
+      {loan && (
+        <p className="mt-3">
+          <Link
+            to={`/mod/loans/${encodeURIComponent(loan.loanId)}`}
+            className={`rounded text-[15px] text-brand hover:underline ${focusRing}`}
+          >
+            Open loan detail →
+          </Link>
+        </p>
+      )}
       {loan && (
         <Button className="mt-4" onClick={onMarkReturned}>
           Mark returned

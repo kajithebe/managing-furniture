@@ -9,6 +9,7 @@ import ItemFormPage from './pages/ItemFormPage.jsx';
 import ItemPage from './pages/ItemPage.jsx';
 import ItemsPage from './pages/ItemsPage.jsx';
 import LabelsPage from './pages/LabelsPage.jsx';
+import LoanDetailPage from './pages/LoanDetailPage.jsx';
 import LoginCodePage from './pages/LoginCodePage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import ModItemPage from './pages/ModItemPage.jsx';
@@ -67,6 +68,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/mod', element: <DashboardPage /> },
           { path: '/mod/requests', element: <RequestsPage /> },
+          { path: '/mod/loans/:id', element: <LoanDetailPage /> },
           { path: '/mod/overdue', element: <OverduePage /> },
           { path: '/mod/items', element: <ItemsPage /> },
           { path: '/mod/items/new', element: <ItemFormPage /> },

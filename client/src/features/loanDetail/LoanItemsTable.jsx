@@ -39,11 +39,12 @@ const columns = [
   },
 ];
 
-export default function LoanItemsTable({ items }) {
+// renderActions(row): the Actions cell (Approve / Decline, Mark returned, Email borrower).
+export default function LoanItemsTable({ items, renderActions }) {
   return (
     <SortableTable
       className="mt-4"
-      columns={columns}
+      columns={[...columns, { key: 'actions', header: 'Actions', render: renderActions }]}
       rows={items}
       caption="Items in this loan"
       emptyText="This loan has no items."

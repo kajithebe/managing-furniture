@@ -3,7 +3,7 @@
 // lower case; short codes are suggested but editable, and unique within their list.
 import { prisma } from '../db.js';
 import { AppError } from '../middleware/error.js';
-import { logChange } from './auditService.js';
+import { lastChange, logChange } from './auditService.js';
 import { suggest } from './shortCodeService.js';
 
 export const LIST_NAMES = ['category', 'brand', 'colour', 'campus'];
@@ -99,4 +99,44 @@ export async function createEntry(list, { name, code, ...extra }, actorId) {
     }
     throw err;
   }
+}
+
+// ---------- Settings → Categories tab (A1, admin only) ----------
+
+// "Items using it": every item of the entry, Disposed included, because an entry can only be
+// archived when no item uses it.
+const itemCount = { _count: { select: { items: true } } };
+
+function withItemCount({ _count, ...entry }) {
+  return { ...entry, itemCount: _count.items };
+}
+
+// GET /api/admin/lists → { categories, brands, colours, lastChanged }
+// All three lists of the tab in one call, archived entries included (the "Show archived"
+// switch filters them on the page). Categories in creation order (Chair, Stool, Table … as in
+// A1 and on the dashboard), brands and colours by name. lastChanged: the newest change to any of
+// the three lists, also one made with "+ Add new" on the Add item form.
+export async function getAdminLists() {
+  const [categories, brands, colours, lastChanged] = await Promise.all([
+    prisma.category.findMany({
+      orderBy: { id: 'asc' },
+      select: { ...fields.category, archived: true, ...itemCount },
+    }),
+    prisma.brand.findMany({
+      orderBy: { name: 'asc' },
+      select: { ...fields.brand, archived: true, ...itemCount },
+    }),
+    prisma.colour.findMany({
+      orderBy: { name: 'asc' },
+      select: { ...fields.colour, archived: true, ...itemCount },
+    }),
+    lastChange({ entity: { in: ['Category', 'Brand', 'Colour'] } }),
+  ]);
+
+  return {
+    categories: categories.map(withItemCount),
+    brands: brands.map(withItemCount),
+    colours: colours.map(withItemCount),
+    lastChanged,
+  };
 }

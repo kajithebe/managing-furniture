@@ -6,6 +6,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listAudit } from '../services/auditService.js';
 import { codeSchemeSchema } from '../services/codeService.js';
 import { getCodeScheme, previewScheme, saveCodeScheme } from '../services/codeSchemeService.js';
+import { getAdminLists } from '../services/listService.js';
 import {
   LOAN_HOUR_OPTIONS,
   REMINDER_MINUTE_OPTIONS,
@@ -145,4 +146,10 @@ adminRouter.get('/settings', async (req, res) => {
 adminRouter.put('/settings', async (req, res) => {
   const rules = loanRulesBody.parse(req.body ?? {});
   res.json(await updateLoanRules(req.user.id, rules));
+});
+
+// A1 Categories tab: categories, brands and colours with "Items using it"
+// GET /api/admin/lists → { categories, brands, colours, lastChanged }
+adminRouter.get('/lists', async (req, res) => {
+  res.json(await getAdminLists());
 });

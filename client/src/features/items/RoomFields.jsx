@@ -4,18 +4,30 @@ import SelectWithAdd from '../../components/ui/SelectWithAdd.jsx';
 // after choosing a campus, Room after choosing a building. value: { campus, building, room }
 // (ids as text). Choosing a new campus clears the building and room, and so on.
 // Each list has "+ Add new …" at the top; onAddNew(kind) opens the matching pop-up (P4–P6).
+// hideLegend: the P13 pop-ups show no heading above the three fields, so the legend is only
+// read by screen readers there (the Edit form keeps it visible).
 function toOptions(list) {
   return list.map((entry) => ({ value: String(entry.id), label: entry.name }));
 }
 
-export default function RoomFields({ id, legend, value, onChange, onAddNew, campuses }) {
+export default function RoomFields({
+  id,
+  legend,
+  value,
+  onChange,
+  onAddNew,
+  campuses,
+  hideLegend = false,
+}) {
   const campus = campuses.find((entry) => String(entry.id) === value.campus);
   const building = campus?.buildings.find((entry) => String(entry.id) === value.building);
 
   return (
     <fieldset>
-      <legend className="text-sm font-semibold text-ink">{legend} *</legend>
-      <div className="mt-2 grid grid-cols-3 gap-3">
+      <legend className={hideLegend ? 'sr-only' : 'text-sm font-semibold text-ink'}>
+        {legend} *
+      </legend>
+      <div className={`grid grid-cols-3 gap-3 ${hideLegend ? '' : 'mt-2'}`}>
         <SelectWithAdd
           id={`${id}-campus`}
           label="Campus"

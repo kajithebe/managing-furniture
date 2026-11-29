@@ -51,7 +51,7 @@ export default function AssetCodesTab() {
     );
   }
 
-  const { scheme, format, lastChanged } = result.data;
+  const { scheme, format, defaultScheme, lastChanged } = result.data;
   const changedText = lastChangedText(lastChanged);
 
   if (draft) {
@@ -61,7 +61,16 @@ export default function AssetCodesTab() {
           Current format
           <span className="font-mono text-[15px] text-ink">{format}</span>
         </p>
-        <CodeFormatBuilder draft={draft} onChange={setDraft} />
+        <CodeFormatBuilder
+          draft={draft}
+          onChange={setDraft}
+          defaultScheme={defaultScheme}
+          onSaved={() => {
+            // Back to the first view, loaded again: the new Current format and "Last changed by".
+            setDraft(null);
+            setReloadKey((current) => current + 1);
+          }}
+        />
         {changedText && <p className="mt-4 text-xs text-muted">{changedText}</p>}
       </>
     );

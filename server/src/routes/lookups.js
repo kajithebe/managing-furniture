@@ -13,9 +13,10 @@ import { SHORT_CODE_PATTERN } from '../services/shortCodeService.js';
 
 // ---------- Validation ----------
 
-const nameSchema = z.string().trim().min(1, 'is required').max(60);
+// Also used by the admin edit routes (routes/admin.js), so both check names and codes alike.
+export const nameSchema = z.string().trim().min(1, 'is required').max(60);
 
-const codeSchema = z
+export const codeSchema = z
   .string()
   .trim()
   .toUpperCase()

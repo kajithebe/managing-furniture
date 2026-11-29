@@ -6,13 +6,14 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listAudit } from '../services/auditService.js';
 import { codeSchemeSchema } from '../services/codeService.js';
 import { getCodeScheme, previewScheme, saveCodeScheme } from '../services/codeSchemeService.js';
-import { getAdminLists } from '../services/listService.js';
+import { getAdminLists, updateEntry } from '../services/listService.js';
 import {
   LOAN_HOUR_OPTIONS,
   REMINDER_MINUTE_OPTIONS,
   getLoanRules,
   updateLoanRules,
 } from '../services/settingsService.js';
+import { codeSchema, nameSchema } from './lookups.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();
@@ -152,4 +153,44 @@ adminRouter.put('/settings', async (req, res) => {
 // GET /api/admin/lists → { categories, brands, colours, lastChanged }
 adminRouter.get('/lists', async (req, res) => {
   res.json(await getAdminLists());
+});
+
+// A1 Edit (rename, short code), the Auto-approve switch, Archive and restore.
+// Archive is its own button, so `archived` is sent on its own. Unknown fields are dropped,
+// so brands and colours ignore autoApprove.
+const entryFields = {
+  name: nameSchema.optional(),
+  code: codeSchema.optional(),
+  archived: z.boolean().optional(),
+};
+
+function entryChanges(fields) {
+  return z
+    .object(fields)
+    .refine((body) => Object.keys(body).length > 0, { message: 'Send at least one change' })
+    .refine((body) => body.archived === undefined || Object.keys(body).length === 1, {
+      message: 'Send archived on its own',
+    });
+}
+
+const categoryChanges = entryChanges({ ...entryFields, autoApprove: z.boolean().optional() });
+const brandOrColourChanges = entryChanges(entryFields);
+
+// PATCH /api/admin/categories/:id · /brands/:id · /colours/:id → the updated row
+adminRouter.patch('/categories/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = categoryChanges.parse(req.body ?? {});
+  res.json(await updateEntry('category', id, changes, req.user.id));
+});
+
+adminRouter.patch('/brands/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = brandOrColourChanges.parse(req.body ?? {});
+  res.json(await updateEntry('brand', id, changes, req.user.id));
+});
+
+adminRouter.patch('/colours/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = brandOrColourChanges.parse(req.body ?? {});
+  res.json(await updateEntry('colour', id, changes, req.user.id));
 });

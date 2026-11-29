@@ -40,22 +40,26 @@ export async function suggestCode(list, name) {
 // The entry that blocks a new name or short code, as an error with the pop-up text (P1–P4):
 // "Chair already exists" (with the existing entry for the "Use Chair" button) or
 // "CHR is already used by Chair". Returns null when nothing blocks.
-async function findDuplicate(list, name, code) {
+// `exceptId`: the entry being edited, so it never blocks itself (e.g. "chair" → "Chair").
+async function findDuplicate(list, name, code, exceptId) {
   const model = models[list];
+  const notSelf = exceptId ? { id: { not: exceptId } } : {};
 
-  const sameName = await model.findFirst({
-    where: { name: { equals: name, mode: 'insensitive' } },
-    select: fields[list],
-  });
-  if (sameName) {
-    return new AppError(409, 'DUPLICATE_NAME', `${sameName.name} already exists`, {
-      existing: sameName,
+  if (name) {
+    const sameName = await model.findFirst({
+      where: { name: { equals: name, mode: 'insensitive' }, ...notSelf },
+      select: fields[list],
     });
+    if (sameName) {
+      return new AppError(409, 'DUPLICATE_NAME', `${sameName.name} already exists`, {
+        existing: sameName,
+      });
+    }
   }
 
   if (code) {
-    const sameCode = await model.findUnique({ where: { code }, select: { name: true } });
-    if (sameCode) {
+    const sameCode = await model.findUnique({ where: { code }, select: { id: true, name: true } });
+    if (sameCode && sameCode.id !== exceptId) {
       return new AppError(409, 'DUPLICATE_CODE', `${code} is already used by ${sameCode.name}`);
     }
   }
@@ -139,4 +143,77 @@ export async function getAdminLists() {
     colours: colours.map(withItemCount),
     lastChanged,
   };
+}
+
+// "Chair is used by 214 items, so it can't be archived" (no screen: A1 disables Archive then).
+function inUse(name, count) {
+  const items = count === 1 ? '1 item' : `${count} items`;
+  return new AppError(409, 'ENTRY_IN_USE', `${name} is used by ${items}, so it can't be archived`);
+}
+
+// PATCH /api/admin/categories/:id · /brands/:id · /colours/:id → the row as in GET /admin/lists.
+// `changes` is already validated: { name?, code?, autoApprove? } or { archived } on its own.
+// - A new short code is used only for new items: asset codes never change (01 › Core rules).
+// - A new auto-approve value is used for new requests; items already waiting stay waiting.
+// - Archive only while no item uses the entry (Disposed items count too); restore any time.
+// Only the values that really change are saved, with one AuditLog row ("update", "archive"
+// or "restore") that has the old and new values. No change → nothing is written.
+export async function updateEntry(list, id, changes, actorId) {
+  const select = { ...fields[list], archived: true, ...itemCount };
+  const current = await models[list].findUnique({ where: { id }, select });
+  if (!current) {
+    throw new AppError(404, 'NOT_FOUND', 'Not found.');
+  }
+
+  const data = Object.fromEntries(
+    Object.entries(changes).filter(([key, value]) => value !== current[key]),
+  );
+  if (Object.keys(data).length === 0) {
+    return withItemCount(current);
+  }
+  if (data.archived && current._count.items > 0) {
+    throw inUse(current.name, current._count.items);
+  }
+
+  const duplicate = await findDuplicate(list, data.name, data.code, id);
+  if (duplicate) {
+    throw duplicate;
+  }
+
+  let action = 'update';
+  if (data.archived !== undefined) {
+    action = data.archived ? 'archive' : 'restore';
+  }
+  const before = Object.fromEntries(Object.keys(data).map((key) => [key, current[key]]));
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (data.archived) {
+        // The "no items" rule is part of the update itself, so an item added a moment ago
+        // still blocks the archive.
+        const { count } = await tx[list].updateMany({ where: { id, items: { none: {} } }, data });
+        if (count === 0) {
+          const again = await tx[list].findUnique({ where: { id }, select });
+          throw inUse(again.name, again._count.items);
+        }
+      } else {
+        await tx[list].update({ where: { id }, data });
+      }
+      await logChange(tx, {
+        actorId,
+        entity: entities[list],
+        entityId: id,
+        action,
+        before,
+        after: data,
+      });
+      return withItemCount(await tx[list].findUnique({ where: { id }, select }));
+    });
+  } catch (err) {
+    // Someone saved the same name or code at the same moment: give the pop-up message.
+    if (err.code === 'P2002') {
+      throw (await findDuplicate(list, data.name, data.code, id)) ?? err;
+    }
+    throw err;
+  }
 }

@@ -6,6 +6,12 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listAudit } from '../services/auditService.js';
 import { codeSchemeSchema } from '../services/codeService.js';
 import { getCodeScheme, previewScheme, saveCodeScheme } from '../services/codeSchemeService.js';
+import {
+  LOAN_HOUR_OPTIONS,
+  REMINDER_MINUTE_OPTIONS,
+  getLoanRules,
+  updateLoanRules,
+} from '../services/settingsService.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();
@@ -109,4 +115,34 @@ adminRouter.put('/code-scheme', async (req, res) => {
 adminRouter.post('/code-scheme/preview', async (req, res) => {
   const scheme = codeSchemeSchema.parse(req.body ?? {});
   res.json(await previewScheme(scheme));
+});
+
+// A1 Loan rules: only the values the two dropdowns offer. All four fields are required,
+// because the tab always saves the whole form; unknown fields (nextNumber, codeScheme …)
+// are dropped, so they cannot be changed here.
+function oneOf(options) {
+  return z
+    .number()
+    .int()
+    .refine((value) => options.includes(value), {
+      message: `must be one of ${options.join(', ')}`,
+    });
+}
+
+const loanRulesBody = z.object({
+  maxLoanHours: oneOf(LOAN_HOUR_OPTIONS),
+  reminderMinutes: oneOf(REMINDER_MINUTE_OPTIONS),
+  repeatOverdueEmail: z.boolean(),
+  ccModeratorsOnOverdue: z.boolean(),
+});
+
+// GET /api/admin/settings → the loan rules + lastChanged
+adminRouter.get('/settings', async (req, res) => {
+  res.json(await getLoanRules());
+});
+
+// PUT /api/admin/settings → the same reply as GET
+adminRouter.put('/settings', async (req, res) => {
+  const rules = loanRulesBody.parse(req.body ?? {});
+  res.json(await updateLoanRules(req.user.id, rules));
 });

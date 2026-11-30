@@ -7,19 +7,16 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { getLookups } from '../services/lookupService.js';
-import { createEntry, LIST_NAMES, suggestCode } from '../services/listService.js';
+import {
+  codeSchema,
+  createEntry,
+  LIST_NAMES,
+  nameSchema,
+  suggestCode,
+} from '../services/listService.js';
 import { createBuilding, createRoom } from '../services/locationService.js';
-import { SHORT_CODE_PATTERN } from '../services/shortCodeService.js';
 
 // ---------- Validation ----------
-
-const nameSchema = z.string().trim().min(1, 'is required').max(60);
-
-const codeSchema = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(SHORT_CODE_PATTERN, 'must be 2–5 letters (A–Z) or digits');
 
 // z.object drops unknown fields, so a client cannot set id, archived …
 const entrySchema = z.object({ name: nameSchema, code: codeSchema.optional() });

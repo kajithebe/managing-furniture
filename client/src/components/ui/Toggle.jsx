@@ -1,10 +1,19 @@
 // Toggle (03): 36 × 20 px track, `line` when off, `brand` when on; "Off" / "On" on the right
 // in `muted`. A button with role="switch", so screen readers announce it as on or off.
 // The label is clickable too, so the touch target is larger than the track.
+// hideLabel: the label is read by screen readers only, e.g. in a table row whose column header
+// already says what the switch is (A1 Auto-approve).
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
-export default function Toggle({ id, label, checked, onChange, className = '' }) {
+export default function Toggle({
+  id,
+  label,
+  checked,
+  onChange,
+  hideLabel = false,
+  className = '',
+}) {
   return (
     <div className={`flex min-h-11 items-center gap-3 ${className}`}>
       <button
@@ -24,7 +33,7 @@ export default function Toggle({ id, label, checked, onChange, className = '' })
           }`}
         />
       </button>
-      <label htmlFor={id} className="cursor-pointer text-[15px] text-ink">
+      <label htmlFor={id} className={hideLabel ? 'sr-only' : 'cursor-pointer text-[15px] text-ink'}>
         {label}
       </label>
       <span aria-hidden="true" className="text-xs text-muted">

@@ -16,6 +16,25 @@ export async function logChange(tx, { actorId, entity, entityId, action, before,
   });
 }
 
+// The newest AuditLog row that matches `where`, as { at, by { id, name } }, or null when there
+// is none. The Settings tabs (A1) show it as "Last changed by Sebastian Lindsten, 5 Nov 2026".
+export async function lastChange(where) {
+  const row = await prisma.auditLog.findFirst({
+    where,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { createdAt: true, actorId: true },
+  });
+  if (!row) {
+    return null;
+  }
+  // AuditLog has no relation to User (only actorId), so the name is read separately.
+  const actor = await prisma.user.findUnique({
+    where: { id: row.actorId },
+    select: { id: true, name: true },
+  });
+  return { at: row.createdAt, by: actor ?? { id: row.actorId, name: null } };
+}
+
 export const AUDIT_PAGE_SIZE = 25;
 
 // GET /api/admin/audit (A2 "View history"): newest first, 25 per page, optionally only one

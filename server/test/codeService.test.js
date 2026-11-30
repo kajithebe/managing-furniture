@@ -1,10 +1,12 @@
 // Asset code building and scheme checks (MF-21, 02 › Asset codes). No database needed.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildCode,
   codeSchemeSchema,
   DEFAULT_CODE_SCHEME,
   longestCodeLength,
+  reserveCodeGroups,
+  reserveCodes,
   yearPart,
 } from '../src/services/codeService.js';
 
@@ -129,5 +131,74 @@ describe('longestCodeLength', () => {
       text: 'METROPOLIA',
     });
     expect(longestCodeLength(figma, { campus: 3, category: 3, brand: 3, colour: 3 })).toBe(32);
+  });
+});
+
+// reserveCodeGroups / reserveCodes get the transaction client (tx); a small fake stands in for
+// it: nextNumber before the call is `next`, and `takenCode` (if given) already exists.
+function fakeTx({ next = 124, codeScheme, takenCode = null }) {
+  return {
+    setting: {
+      update: vi.fn(({ data }) =>
+        Promise.resolve({ nextNumber: next + data.nextNumber.increment, codeScheme }),
+      ),
+    },
+    item: { findFirst: vi.fn(() => Promise.resolve(takenCode ? { code: takenCode } : null)) },
+  };
+}
+
+describe('reserveCodeGroups', () => {
+  const byCategory = scheme(['campus', 'category', 'number']);
+
+  it('reserves the numbers of all groups with one update, running on between groups', async () => {
+    const tx = fakeTx({ codeScheme: byCategory });
+    const groups = await reserveCodeGroups(tx, [
+      { count: 2, parts: { campus: 'KAR', category: 'CHR' } },
+      { count: 1, parts: { campus: 'KAR', category: 'TBL' } },
+    ]);
+
+    expect(groups).toEqual([['KAR-CHR-00124', 'KAR-CHR-00125'], ['KAR-TBL-00126']]);
+    expect(tx.setting.update).toHaveBeenCalledTimes(1);
+    expect(tx.setting.update.mock.calls[0][0].data).toEqual({ nextNumber: { increment: 3 } });
+    expect(tx.item.findFirst).toHaveBeenCalledTimes(1);
+    expect(tx.item.findFirst.mock.calls[0][0].where).toEqual({
+      code: { in: ['KAR-CHR-00124', 'KAR-CHR-00125', 'KAR-TBL-00126'] },
+    });
+  });
+
+  it('refuses codes over 30 characters (CODE_TOO_LONG)', async () => {
+    // METROPOLIA-FURNITURE-CHR-000124 = 31 characters. Settings › Asset codes would not save
+    // this format, but a longer short code added later can still make a code too long.
+    const tx = fakeTx({
+      codeScheme: {
+        segments: [
+          { type: 'text', value: 'METROPOLIA-FURNITURE' },
+          { type: 'category' },
+          { type: 'number' },
+        ],
+        separator: '-',
+        numberLength: 6,
+      },
+    });
+    await expect(
+      reserveCodeGroups(tx, [{ count: 1, parts: { category: 'CHR' } }]),
+    ).rejects.toMatchObject({ code: 'CODE_TOO_LONG' });
+    expect(tx.item.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('refuses a code that already exists (CODE_TAKEN)', async () => {
+    const tx = fakeTx({ codeScheme: DEFAULT_CODE_SCHEME, takenCode: 'MP-00124' });
+    await expect(reserveCodeGroups(tx, [{ count: 1 }])).rejects.toMatchObject({
+      code: 'CODE_TAKEN',
+      message: 'Asset code MP-00124 already exists.',
+    });
+  });
+});
+
+describe('reserveCodes', () => {
+  it('reserves the codes of one group, as before', async () => {
+    const tx = fakeTx({ codeScheme: DEFAULT_CODE_SCHEME });
+    expect(await reserveCodes(tx, 3)).toEqual(['MP-00124', 'MP-00125', 'MP-00126']);
+    expect(tx.setting.update.mock.calls[0][0].data).toEqual({ nextNumber: { increment: 3 } });
   });
 });

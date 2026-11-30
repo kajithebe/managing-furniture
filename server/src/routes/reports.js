@@ -15,6 +15,8 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { SHOWN_STATUSES, SORT_COLUMNS } from '../services/itemService.js';
 import { OVERDUE_SORT_COLUMNS, listOverdue, overdueCsv } from '../services/overdueService.js';
 import {
+  ITEM_HISTORY_SORT_COLUMNS,
+  LOANS_SORT_COLUMNS,
   inventoryCsv,
   inventoryReport,
   itemHistoryCsv,
@@ -64,6 +66,9 @@ const loansQuery = z
     category: queryId,
     room: queryId,
     status: z.enum(['OPEN', 'CLOSED']).optional(),
+    // Sort arrows on every column, newest loan first by default (as /reports/overdue).
+    sort: z.enum(LOANS_SORT_COLUMNS).default('loanDate'),
+    order: z.enum(['asc', 'desc']).default('desc'),
     page,
     pageSize,
     format: z.enum(['csv']).optional(),
@@ -80,6 +85,9 @@ const itemHistoryQuery = z
     code: z.string().trim().toUpperCase().min(1).max(30).optional(),
     from: dateText,
     to: dateText,
+    // Sort arrows on every column, newest event first by default.
+    sort: z.enum(ITEM_HISTORY_SORT_COLUMNS).default('date'),
+    order: z.enum(['asc', 'desc']).default('desc'),
     page,
     pageSize,
     format: z.enum(['csv']).optional(),

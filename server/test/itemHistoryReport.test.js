@@ -147,13 +147,51 @@ describe('itemHistoryCsv', () => {
     );
     expect(csv.startsWith('﻿')).toBe(true);
     expect(lines).toEqual([
-      'Date;Item;Code;Event;User;From;To;Note',
-      // 13:20 UTC is 15:20 in Helsinki.
-      '2026-11-08 15:20;Chair;MP-00123;Status changed to Needs repair;Mikko Laine;;;Wobbly leg',
+      'Date;Item;Code;Event;Person;From;To;Note',
+      // 13:20 UTC is 15:20 in Helsinki. A status change has the new status in "To".
+      '2026-11-08 15:20;Chair;MP-00123;Status changed;Mikko Laine;;Needs repair;Wobbly leg',
       // A note starting with - gets a leading ', so Excel shows it as text.
       "2026-11-05 14:00;Chair;MP-00123;Location corrected;Mikko Laine;D751;D569;'-found in corridor",
-      // The job marks items late, so there is no user.
+      // The job marks items late, so there is no person.
       '2026-11-08 15:20;Chair;MP-00123;Not yet returned;;;;',
     ]);
+  });
+});
+
+describe('itemHistoryReport sorting', () => {
+  it('lets the database sort by item code, then newest first', async () => {
+    await itemHistoryReport({ sort: 'item', order: 'asc', page: 1, pageSize: 25 });
+    expect(prisma.itemEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ item: { code: 'asc' } }, { createdAt: 'desc' }, { id: 'desc' }],
+        skip: 0,
+        take: 25,
+      }),
+    );
+  });
+
+  it('sorts by person itself, with system events (no person) last', async () => {
+    prisma.user.findMany.mockResolvedValue([
+      { id: 4, name: 'Mikko Laine' },
+      { id: 5, name: 'Aino Virtanen' },
+    ]);
+    prisma.itemEvent.findMany.mockResolvedValue([
+      event({ id: 1, userId: 4 }),
+      event({ id: 2, userId: null, type: 'OVERDUE', note: null }),
+      event({ id: 3, userId: 5 }),
+    ]);
+
+    const { data } = await itemHistoryReport({
+      sort: 'person',
+      order: 'asc',
+      page: 1,
+      pageSize: 2,
+    });
+
+    // All matching events are loaded (up to the CSV limit), sorted here, then one page is cut.
+    expect(prisma.itemEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20000 }),
+    );
+    expect(data.map((row) => row.id)).toEqual([3, 1]);
   });
 });

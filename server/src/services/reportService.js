@@ -251,27 +251,75 @@ async function loansSummary(where, category, now) {
   };
 }
 
-// Loans that match the filters, newest first, as table rows.
-async function findLoanRows(where, { skip, take }, now) {
+// The sort arrows of the Loans table, in the order of the columns. Newest loan first by default.
+export const LOANS_SORT_COLUMNS = [
+  'loanDate',
+  'borrower',
+  'items',
+  'fromTo',
+  'reason',
+  'due',
+  'returnedAt',
+  'late',
+];
+
+// Columns the database can sort by. The id comes last, so equal values keep a stable order
+// across pages.
+const LOANS_DB_SORT = {
+  loanDate: (order) => [{ createdAt: order }],
+  borrower: (order) => [{ user: { name: { sort: order, nulls: 'last' } } }],
+  items: (order) => [{ items: { _count: order } }],
+  reason: (order) => [{ reason: order }],
+  due: (order) => [{ dueAt: order }],
+};
+
+// Columns that are worked out from the rows (room names, last return time, late), so they are
+// sorted here: the value to compare, or null for an empty cell.
+const LOANS_ROW_SORT = {
+  fromTo: (row) =>
+    `${row.fromRooms.map((room) => room.name).join(', ')} → ${row.toRoom?.name ?? ''}`.toLowerCase(),
+  returnedAt: (row) => row.returnedAt?.getTime() ?? null,
+  late: (row) => (row.late ? 1 : 0),
+};
+
+// Rows sorted by `value(row)`; empty cells (null) always last, equal values keep their order.
+function sortRows(rows, value, order) {
+  const sign = order === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const x = value(a);
+    const y = value(b);
+    if (x === y) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return (x < y ? -1 : 1) * sign;
+  });
+}
+
+// Loans that match the filters as table rows, sorted by one column. A column the database
+// cannot sort by is sorted here: all matching loans (up to the CSV limit) are loaded and one
+// page is cut out after sorting.
+async function findLoanRows(where, { sort = 'loanDate', order = 'desc', skip = 0, take }, now) {
+  const dbSort = LOANS_DB_SORT[sort];
   const loans = await prisma.loan.findMany({
     where,
     select: LOAN_SELECT,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    skip,
-    take,
+    orderBy: dbSort ? [...dbSort(order), { id: order }] : [{ createdAt: 'desc' }, { id: 'desc' }],
+    ...(dbSort ? { skip, take } : { take: LOANS_CSV_MAX_ROWS }),
   });
   const rooms = await roomNames(loans);
-  return loans.map((loan) => loanRow(loan, rooms, now));
+  const rows = loans.map((loan) => loanRow(loan, rooms, now));
+  return dbSort ? rows : sortRows(rows, LOANS_ROW_SORT[sort], order).slice(skip, skip + take);
 }
 
-// GET /api/reports/loans → { data, total, summary } for one page, newest loan first.
-// summary: { loans, itemsMoved, onTimePercent, mostBorrowed, busiestRoom } for all matching
-// loans. filters: { from, to, category, room, status, page, pageSize }, already validated.
-export async function loansReport({ page, pageSize, ...filters }, now = new Date()) {
+// GET /api/reports/loans → { data, total, summary } for one page, sorted by one column
+// (newest loan first by default). summary: { loans, itemsMoved, onTimePercent, mostBorrowed,
+// busiestRoom } for all matching loans.
+// filters: { from, to, category, room, status, sort, order, page, pageSize }, already validated.
+export async function loansReport({ page, pageSize, sort, order, ...filters }, now = new Date()) {
   const where = loansWhere(filters);
   const [total, data, summary] = await Promise.all([
     prisma.loan.count({ where }),
-    findLoanRows(where, { skip: (page - 1) * pageSize, take: pageSize }, now),
+    findLoanRows(where, { sort, order, skip: (page - 1) * pageSize, take: pageSize }, now),
     loansSummary(where, filters.category, now),
   ]);
   return { data, total, summary: { loans: total, ...summary } };
@@ -327,10 +375,14 @@ const loansColumns = [
   { header: 'Status', value: (row) => (row.status === 'OPEN' ? 'Open' : 'Closed') },
 ];
 
-// GET /api/reports/loans?format=csv → the CSV file as text, all matching loans, newest first.
-// filters: as for loansReport, without the page.
-export async function loansCsv(filters, now = new Date()) {
-  const rows = await findLoanRows(loansWhere(filters), { take: LOANS_CSV_MAX_ROWS }, now);
+// GET /api/reports/loans?format=csv → the CSV file as text, all matching loans in the chosen
+// sort order. filters: as for loansReport, without the page.
+export async function loansCsv({ sort, order, ...filters }, now = new Date()) {
+  const rows = await findLoanRows(
+    loansWhere(filters),
+    { sort, order, take: LOANS_CSV_MAX_ROWS },
+    now,
+  );
   return toCsv(loansColumns, rows);
 }
 
@@ -347,16 +399,61 @@ function itemHistoryWhere({ code, from, to }) {
   return { AND: and };
 }
 
-// Item events that match `where`, newest first, in the same shape as the dashboard's
-// Recent activity: { id, type, createdAt, user, item, loanId, fromRoom, toRoom, condition, note }.
+// The sort arrows of the Item history table, in the order of the columns. Newest event first
+// by default.
+export const ITEM_HISTORY_SORT_COLUMNS = ['date', 'item', 'event', 'person', 'fromTo', 'note'];
+
+// Columns the database can sort by; then newest first and the id, for a stable order.
+const HISTORY_DB_SORT = {
+  date: (order) => [{ createdAt: order }, { id: order }],
+  item: (order) => [{ item: { code: order } }, { createdAt: 'desc' }, { id: 'desc' }],
+  event: (order) => [{ type: order }, { createdAt: 'desc' }, { id: 'desc' }],
+  note: (order) => [
+    { note: { sort: order, nulls: 'last' } },
+    { createdAt: 'desc' },
+    { id: 'desc' },
+  ],
+};
+
+// A condition as the item's status badge shows it (Available, Needs repair …).
+const CONDITION_LABELS = {
+  GOOD: 'Available',
+  NEEDS_REPAIR: 'Needs repair',
+  BROKEN: 'Broken',
+  IN_REPAIR: 'In repair',
+  DISPOSED: 'Disposed',
+};
+
+// The "From → To" of an event: the rooms, or for a status change the new status (the old one
+// is not stored), e.g. { from: 'D751', to: 'D569' } or { from: null, to: 'Needs repair' }.
+export function eventFromTo(row) {
+  if (row.type === 'STATUS_CHANGED' && row.condition) {
+    return { from: null, to: CONDITION_LABELS[row.condition] };
+  }
+  return { from: row.fromRoom?.name ?? null, to: row.toRoom?.name ?? null };
+}
+
+// Columns that come from other tables (no relation in the schema), so they are sorted here.
+const HISTORY_ROW_SORT = {
+  person: (row) => row.user?.name?.toLowerCase() ?? null,
+  fromTo: (row) => {
+    const { from, to } = eventFromTo(row);
+    return from || to ? `${from ?? ''} → ${to ?? ''}`.toLowerCase() : null;
+  },
+};
+
+// Item events that match `where`, sorted by one column (newest first by default), in the same
+// shape as the dashboard's Recent activity:
+// { id, type, createdAt, user, item, loanId, fromRoom, toRoom, condition, note }.
 // ItemEvent has no relations for the user and the rooms, so their names come from two extra
-// queries. Also used by the item page timeline (M7 History).
-export async function itemEvents(where, { skip, take }) {
+// queries. A column the database cannot sort by is sorted here: all matching events (up to the
+// CSV limit) are loaded and one page is cut out after sorting. Also used by the item page.
+export async function itemEvents(where, { sort = 'date', order = 'desc', skip = 0, take }) {
+  const dbSort = HISTORY_DB_SORT[sort];
   const events = await prisma.itemEvent.findMany({
     where,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    skip,
-    take,
+    orderBy: dbSort ? dbSort(order) : HISTORY_DB_SORT.date('desc'),
+    ...(dbSort ? { skip, take } : { take: ITEM_HISTORY_CSV_MAX_ROWS }),
     select: {
       id: true,
       type: true,
@@ -375,7 +472,7 @@ export async function itemEvents(where, { skip, take }) {
     roomsById(events.flatMap((event) => [event.fromRoomId, event.toRoomId])),
   ]);
 
-  return events.map((event) => ({
+  const rows = events.map((event) => ({
     id: event.id,
     type: event.type,
     createdAt: event.createdAt,
@@ -386,15 +483,17 @@ export async function itemEvents(where, { skip, take }) {
     toRoom: rooms.get(event.toRoomId) ?? null,
     ...splitNote(event),
   }));
+  return dbSort ? rows : sortRows(rows, HISTORY_ROW_SORT[sort], order).slice(skip, skip + take);
 }
 
-// GET /api/reports/item-history → { data, total } for one page, newest event first.
-// filters: { code, from, to, page, pageSize }, already validated by the route.
-export async function itemHistoryReport({ page, pageSize, ...filters }) {
+// GET /api/reports/item-history → { data, total } for one page, sorted by one column (newest
+// event first by default). filters: { code, from, to, sort, order, page, pageSize }, already
+// validated by the route.
+export async function itemHistoryReport({ page, pageSize, sort, order, ...filters }) {
   const where = itemHistoryWhere(filters);
   const [total, data] = await Promise.all([
     prisma.itemEvent.count({ where }),
-    itemEvents(where, { skip: (page - 1) * pageSize, take: pageSize }),
+    itemEvents(where, { sort, order, skip: (page - 1) * pageSize, take: pageSize }),
   ]);
   return { data, total };
 }
@@ -418,14 +517,14 @@ export async function itemHistoryOf(code, { page, pageSize }) {
 // The CSV holds every matching event, not only one page (same limit as the other reports).
 export const ITEM_HISTORY_CSV_MAX_ROWS = 20000;
 
-// Event names for the CSV, in the words of the M7 History card.
+// Event names, as in the Item history table.
 const EVENT_LABELS = {
   CREATED: 'Created',
   EDITED: 'Edited',
   BORROWED: 'Borrowed',
   APPROVED: 'Approved',
   DECLINED: 'Declined',
-  RETURNED: 'Returned (scanned)',
+  RETURNED: 'Returned',
   MARKED_RETURNED: 'Marked returned',
   OVERDUE: 'Not yet returned',
   STATUS_CHANGED: 'Status changed',
@@ -433,37 +532,26 @@ const EVENT_LABELS = {
   HOME_CHANGED: 'Home room changed',
 };
 
-// A condition as the item's status badge shows it (02 › Item status shown in the app).
-const CONDITION_LABELS = {
-  GOOD: 'Available',
-  NEEDS_REPAIR: 'Needs repair',
-  BROKEN: 'Broken',
-  IN_REPAIR: 'In repair',
-  DISPOSED: 'Disposed',
-};
-
-// "Status changed to Needs repair" when the new condition is known, else the event name.
-function eventLabel(row) {
-  const label = EVENT_LABELS[row.type] ?? row.type;
-  return row.condition ? `${label} to ${CONDITION_LABELS[row.condition]}` : label;
-}
-
-// The Item history columns (01 › Reports: date, event, user, from → to room, note), with the
-// item first, so a date-range file shows which item each event belongs to.
+// The Item history columns (date, item, event, person, from → to, note), with the code in
+// its own cell, so a date-range file can be filtered by item in Excel.
 const itemHistoryColumns = [
   { header: 'Date', value: (row) => localDateTime(row.createdAt) },
   { header: 'Item', value: (row) => row.item.name },
   { header: 'Code', value: (row) => row.item.code },
-  { header: 'Event', value: eventLabel },
-  { header: 'User', value: (row) => row.user?.name },
-  { header: 'From', value: (row) => row.fromRoom?.name },
-  { header: 'To', value: (row) => row.toRoom?.name },
+  { header: 'Event', value: (row) => EVENT_LABELS[row.type] ?? row.type },
+  { header: 'Person', value: (row) => row.user?.name },
+  { header: 'From', value: (row) => eventFromTo(row).from },
+  { header: 'To', value: (row) => eventFromTo(row).to },
   { header: 'Note', value: (row) => row.note },
 ];
 
-// GET /api/reports/item-history?format=csv → the CSV file as text, all matching events,
-// newest first. filters: as for itemHistoryReport, without the page.
-export async function itemHistoryCsv(filters) {
-  const rows = await itemEvents(itemHistoryWhere(filters), { take: ITEM_HISTORY_CSV_MAX_ROWS });
+// GET /api/reports/item-history?format=csv → the CSV file as text, all matching events in the
+// chosen sort order. filters: as for itemHistoryReport, without the page.
+export async function itemHistoryCsv({ sort, order, ...filters }) {
+  const rows = await itemEvents(itemHistoryWhere(filters), {
+    sort,
+    order,
+    take: ITEM_HISTORY_CSV_MAX_ROWS,
+  });
   return toCsv(itemHistoryColumns, rows);
 }

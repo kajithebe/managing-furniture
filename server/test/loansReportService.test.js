@@ -369,3 +369,84 @@ describe('loansCsv', () => {
     ]);
   });
 });
+
+// A loan as the database returns it, for the sorting tests.
+function loan(id, overrides = {}) {
+  return {
+    id,
+    createdAt: new Date('2026-11-09T07:58:00Z'),
+    dueAt: new Date('2026-11-09T12:00:00Z'),
+    closedAt: null,
+    status: 'OPEN',
+    reason: 'Group work',
+    toRoomId: 2,
+    user: { id: 3, name: 'Aino Virtanen', email: 'aino.virtanen@metropolia.fi' },
+    items: [],
+    ...overrides,
+  };
+}
+
+describe('loansReport sorting', () => {
+  it('lets the database sort by borrower, with the id for a stable order', async () => {
+    await loansReport({ sort: 'borrower', order: 'asc', page: 2, pageSize: 25 }, NOW);
+    expect(prisma.loan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ user: { name: { sort: 'asc', nulls: 'last' } } }, { id: 'asc' }],
+        skip: 25,
+        take: 25,
+      }),
+    );
+  });
+
+  it('sorts by the number of items in the database', async () => {
+    await loansReport({ sort: 'items', order: 'desc', page: 1, pageSize: 25 }, NOW);
+    expect(prisma.loan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ items: { _count: 'desc' } }, { id: 'desc' }] }),
+    );
+  });
+
+  it('sorts by late itself and cuts out one page', async () => {
+    const returned = (at) => ({
+      id: 1,
+      status: 'RETURNED',
+      fromRoomId: 1,
+      returnedAt: new Date(at),
+      item: { code: 'MP-00123', name: 'Chair', category: { name: 'Chair' } },
+    });
+    prisma.loan.findMany.mockResolvedValue([
+      loan(1, { items: [returned('2026-11-09T12:30:00Z')] }), // late
+      loan(2, { items: [returned('2026-11-09T11:30:00Z')] }), // on time
+      loan(3, { items: [returned('2026-11-09T13:00:00Z')] }), // late
+    ]);
+
+    const { data } = await loansReport({ sort: 'late', order: 'asc', page: 1, pageSize: 2 }, NOW);
+
+    expect(prisma.loan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 20000 }),
+    );
+    // Not late first; equal values keep the newest-first order.
+    expect(data.map((row) => row.id)).toEqual([2, 1]);
+  });
+
+  it('puts loans without a return time last, in both orders', async () => {
+    prisma.loan.findMany.mockResolvedValue([
+      loan(1),
+      loan(2, {
+        status: 'CLOSED',
+        items: [
+          {
+            id: 5,
+            status: 'RETURNED',
+            fromRoomId: 1,
+            returnedAt: new Date('2026-11-09T11:00:00Z'),
+            item: { code: 'MP-00125', name: 'Chair', category: { name: 'Chair' } },
+          },
+        ],
+      }),
+    ]);
+    for (const order of ['asc', 'desc']) {
+      const { data } = await loansReport({ sort: 'returnedAt', order, page: 1, pageSize: 25 }, NOW);
+      expect(data.map((row) => row.id)).toEqual([2, 1]);
+    }
+  });
+});

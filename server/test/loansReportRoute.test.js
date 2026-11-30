@@ -6,6 +6,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/db.js', () => ({ prisma: { user: { findUnique: vi.fn() } } }));
 vi.mock('../src/services/reportService.js', () => ({
+  // The route checks `sort` against these lists.
+  LOANS_SORT_COLUMNS: [
+    'loanDate',
+    'borrower',
+    'items',
+    'fromTo',
+    'reason',
+    'due',
+    'returnedAt',
+    'late',
+  ],
+  ITEM_HISTORY_SORT_COLUMNS: ['date', 'item', 'event', 'person', 'fromTo', 'note'],
   inventoryReport: vi.fn(),
   inventoryCsv: vi.fn(),
   loansReport: vi.fn(),
@@ -79,7 +91,12 @@ describe('GET /api/reports/loans – access', () => {
 describe('GET /api/reports/loans – filters', () => {
   it('uses page 1 and 25 rows when nothing is chosen', async () => {
     await getLoans({}, loginAs('MODERATOR'));
-    expect(loansReport).toHaveBeenCalledWith({ page: 1, pageSize: 25 });
+    expect(loansReport).toHaveBeenCalledWith({
+      sort: 'loanDate',
+      order: 'desc',
+      page: 1,
+      pageSize: 25,
+    });
   });
 
   it('passes the filters as numbers and drops unknown fields', async () => {
@@ -101,9 +118,18 @@ describe('GET /api/reports/loans – filters', () => {
       category: 4,
       room: 1,
       status: 'OPEN',
+      sort: 'loanDate',
+      order: 'desc',
       page: 2,
       pageSize: 25,
     });
+  });
+
+  it('passes the sort column and order', async () => {
+    await getLoans({ sort: 'late', order: 'asc' }, loginAs('MODERATOR'));
+    expect(loansReport).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: 'late', order: 'asc' }),
+    );
   });
 
   it('accepts the same day as start and end', async () => {
@@ -118,6 +144,8 @@ describe('GET /api/reports/loans – filters', () => {
     ['an unknown status', { status: 'LATE' }],
     ['a room that is not a number', { room: 'D569' }],
     ['more than 100 rows per page', { pageSize: '500' }],
+    ['an unknown sort column', { sort: 'email' }],
+    ['an unknown sort order', { order: 'up' }],
   ])('refuses %s (400)', async (_name, query) => {
     const res = await getLoans(query, loginAs('MODERATOR'));
     expect(res.status).toBe(400);
@@ -137,7 +165,7 @@ describe('GET /api/reports/loans?format=csv', () => {
     expect(res.headers['content-disposition']).toMatch(
       /^attachment; filename="?loans-\d{4}-\d{2}-\d{2}\.csv"?$/,
     );
-    expect(loansCsv).toHaveBeenCalledWith({ status: 'CLOSED' });
+    expect(loansCsv).toHaveBeenCalledWith({ status: 'CLOSED', sort: 'loanDate', order: 'desc' });
     expect(loansReport).not.toHaveBeenCalled();
   });
 
@@ -176,6 +204,8 @@ describe('GET /api/reports/item-history', () => {
       code: 'MP-00123',
       from: '2026-11-01',
       to: '2026-11-30',
+      sort: 'date',
+      order: 'desc',
       page: 2,
       pageSize: 25,
     });
@@ -188,13 +218,14 @@ describe('GET /api/reports/item-history', () => {
     expect(res.headers['content-disposition']).toMatch(
       /^attachment; filename="?item-history-\d{4}-\d{2}-\d{2}\.csv"?$/,
     );
-    expect(itemHistoryCsv).toHaveBeenCalledWith({ code: 'MP-00123' });
+    expect(itemHistoryCsv).toHaveBeenCalledWith({ code: 'MP-00123', sort: 'date', order: 'desc' });
   });
 
   it.each([
     ['a code longer than 30 characters', { code: 'X'.repeat(31) }],
     ['a start date after the end date', { from: '2026-11-30', to: '2026-11-01' }],
     ['a day that does not exist', { to: '2026-02-30' }],
+    ['an unknown sort column', { sort: 'user' }],
   ])('refuses %s (400)', async (_name, query) => {
     const res = await getItemHistory(query, loginAs('MODERATOR'));
     expect(res.status).toBe(400);

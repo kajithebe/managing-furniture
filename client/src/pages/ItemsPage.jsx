@@ -304,12 +304,21 @@ export default function ItemsPage() {
     <>
       <div className="flex items-start justify-between gap-4">
         <h1 className="text-[28px] font-semibold text-ink">Items</h1>
-        <Link
-          to="/mod/items/new"
-          className={`inline-flex h-11 items-center rounded bg-brand px-4 text-[15px] font-semibold text-white hover:bg-brand-hover ${focusRing}`}
-        >
-          + Add item
-        </Link>
+        <div className="flex gap-3">
+          {/* MF-26: not in the M5 screen (Figma has no import); secondary, next to + Add item. */}
+          <Link
+            to="/mod/items/import"
+            className={`inline-flex h-11 items-center rounded border border-line bg-surface px-4 text-[15px] font-semibold text-brand hover:bg-page ${focusRing}`}
+          >
+            Import CSV
+          </Link>
+          <Link
+            to="/mod/items/new"
+            className={`inline-flex h-11 items-center rounded bg-brand px-4 text-[15px] font-semibold text-white hover:bg-brand-hover ${focusRing}`}
+          >
+            + Add item
+          </Link>
+        </div>
       </div>
 
       <Input

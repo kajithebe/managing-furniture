@@ -6,6 +6,7 @@ import Card from '../components/ui/Card.jsx';
 import Input from '../components/ui/Input.jsx';
 import ImportHelp from '../features/items/ImportHelp.jsx';
 import ImportReport from '../features/items/ImportReport.jsx';
+import ImportResult from '../features/items/ImportResult.jsx';
 
 // The API accepts 100 kB per request (02 › Security), and the file travels as JSON text,
 // so a larger file is refused before it is sent.
@@ -16,7 +17,7 @@ const focusRing =
 
 // /mod/items/import – bulk item import from a CSV file (MF-26; there is no Figma screen, so the
 // page uses the Add item form's look: breadcrumb, title, cards). Moderators and admins.
-// 1. Download the template  2. Choose the file  3. Check file → the report.
+// 1. Download the template  2. Choose the file  3. Check file → the report → Import → the result.
 export default function ItemImportPage() {
   const [file, setFile] = useState(null);
   const [fileError, setFileError] = useState('');
@@ -25,6 +26,11 @@ export default function ItemImportPage() {
   // The check result for the chosen file: { csv, report }. The same text is imported later,
   // so a file changed on disk after the check is not imported unchecked.
   const [checked, setChecked] = useState(null);
+  const [importing, setImporting] = useState(false);
+  // The reply of the import: { …, created, errors }; shows the result instead of the form.
+  const [result, setResult] = useState(null);
+  // A new value gives the file field a fresh, empty input after "Import another file".
+  const [formKey, setFormKey] = useState(0);
 
   function chooseFile(event) {
     const chosen = event.target.files?.[0] ?? null;
@@ -53,14 +59,52 @@ export default function ItemImportPage() {
     }
   }
 
+  // The text that was checked is imported, so the result matches the report the moderator saw
+  // (the server checks every row again and creates only the rows that are still ready).
+  async function importFile() {
+    setImporting(true);
+    setError('');
+    try {
+      setResult(await importItems(checked.csv, false));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  function importAnother() {
+    setResult(null);
+    setChecked(null);
+    setFile(null);
+    setError('');
+    setFormKey((current) => current + 1);
+  }
+
+  const breadcrumb = (
+    <nav aria-label="Breadcrumb" className="text-[13px] text-brand">
+      <Link to="/mod/items" className={focusRing}>
+        Items
+      </Link>{' '}
+      / Import CSV
+    </nav>
+  );
+
+  if (result) {
+    return (
+      <>
+        {breadcrumb}
+        <h1 className="mt-4 text-[28px] font-semibold text-ink">Items imported</h1>
+        <ImportResult report={result} onImportAnother={importAnother} />
+      </>
+    );
+  }
+
+  const readyRows = checked?.report.validRows ?? 0;
+
   return (
     <>
-      <nav aria-label="Breadcrumb" className="text-[13px] text-brand">
-        <Link to="/mod/items" className={focusRing}>
-          Items
-        </Link>{' '}
-        / Import CSV
-      </nav>
+      {breadcrumb}
       <h1 className="mt-4 text-[28px] font-semibold text-ink">Import items</h1>
 
       <Card className="mt-6">
@@ -81,7 +125,7 @@ export default function ItemImportPage() {
 
       <Card className="mt-6">
         <h2 className="text-base font-semibold text-ink">2. Choose the file</h2>
-        <div className="mt-4 max-w-xl">
+        <div key={formKey} className="mt-4 max-w-xl">
           <Input
             id="import-file"
             type="file"
@@ -113,6 +157,16 @@ export default function ItemImportPage() {
         <Card className="mt-6">
           <h2 className="mb-2 text-base font-semibold text-ink">3. Check the file</h2>
           <ImportReport report={checked.report} />
+          {readyRows > 0 && (
+            <Button
+              className="mt-4"
+              disabled={importing}
+              aria-busy={importing}
+              onClick={importFile}
+            >
+              {importing ? 'Importing…' : `Import ${readyRows} ${readyRows === 1 ? 'row' : 'rows'}`}
+            </Button>
+          )}
         </Card>
       )}
     </>

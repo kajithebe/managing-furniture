@@ -4,17 +4,7 @@ import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
 import LoadError from '../../components/ui/LoadError.jsx';
 import CodeFormatBuilder from './CodeFormatBuilder.jsx';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-// "Last changed by Sebastian Lindsten, 5 Nov 2026" (A1). Null before the first save, so the
-// line is hidden then (decided 26 Nov 2026).
-function lastChangedText(lastChanged) {
-  if (!lastChanged) return null;
-  const date = new Date(lastChanged.at);
-  const day = `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
-  return `Last changed by ${lastChanged.by.name ?? '—'}, ${day}`;
-}
+import { lastChangedText } from './lastChanged.js';
 
 // /admin/settings/codes – A1 Asset codes: the current format, and the builder after Customize.
 export default function AssetCodesTab() {

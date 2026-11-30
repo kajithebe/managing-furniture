@@ -58,3 +58,10 @@ export function correctItemLocation(code, body, options) {
 export function changeItemHome(code, body, options) {
   return api.patch(`/items/${encodeURIComponent(code)}/home`, body, options);
 }
+
+// M7 History panel (MF-32): GET /api/items/:code/history?page= → { data, total }, newest
+// first, 25 per page. Each event: { id, type, createdAt, user, item, loanId, fromRoom, toRoom,
+// condition, note }.
+export function getItemHistory(code, page, options) {
+  return api.get(`/items/${encodeURIComponent(code)}/history?page=${page}`, options);
+}

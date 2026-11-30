@@ -1,5 +1,6 @@
-// Text and list helpers for the return screens (S9, S10). Pure functions, no React.
-import { countItems, formatDueTime } from '../loans/loanFormat.js';
+// Text and list helpers for the return screens (S9, S10) and the room page (S12).
+// Pure functions, no React.
+import { countItems, formatDueTime, returnableItems } from '../loans/loanFormat.js';
 
 // Items shown in the S9 list: the ones the student has (APPROVED, OVERDUE) and the ones already
 // back (RETURNED). Waiting and declined items were never taken, so they are not listed.
@@ -59,4 +60,19 @@ export function notYetReturnedText(count, dueAt, now = new Date()) {
     before: `${countItems(count)} not yet returned: `,
     after: ` · due ${formatDueTime(dueAt, now)}. After that, a moderator will contact you.`,
   };
+}
+
+// True when one of the items the student still has (APPROVED, OVERDUE) has this room as its
+// home room, so the items can be returned there.
+export function belongsInRoom(loan, roomId) {
+  return returnableItems(loan.items).some((item) => item.homeRoom.id === roomId);
+}
+
+// S12 Room page: the open loan to return to this room, or null when there is none.
+// Several matching loans: the one due first (earliest dueAt). One door scan returns one loan;
+// for the next loan the student scans the door again.
+export function loanForRoom(openLoans, roomId) {
+  const matching = openLoans.filter((loan) => belongsInRoom(loan, roomId));
+  matching.sort((a, b) => new Date(a.dueAt) - new Date(b.dueAt));
+  return matching[0] ?? null;
 }

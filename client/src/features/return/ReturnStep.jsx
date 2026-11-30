@@ -1,5 +1,5 @@
-// Shared frame of the return screens (S8, S9, S10): the page heading, the content, and the
-// white bar at the bottom of the phone with the actions (as in the design).
+// Shared frame of the return screens (S8, S9, S10) and the room page (S12): the page heading,
+// the content, and the white bar at the bottom of the phone with the actions (as in the design).
 export default function ReturnStep({ title, footer, children }) {
   return (
     <div className="flex flex-1 flex-col">
@@ -51,6 +51,20 @@ export function SuccessBox({ children, className = '' }) {
     >
       <span aria-hidden="true" className="font-semibold text-brand">
         ✓
+      </span>
+      <span>{children}</span>
+    </p>
+  );
+}
+
+// Info box (S12): "i You have items to return to D569." Same look as the info box on S3.
+export function InfoBox({ children, className = '' }) {
+  return (
+    <p
+      className={`flex gap-3 rounded-card bg-brand-tint px-4 py-3 text-[15px] text-ink ${className}`}
+    >
+      <span aria-hidden="true" className="font-semibold">
+        i
       </span>
       <span>{children}</span>
     </p>

@@ -1,4 +1,5 @@
-// "+ Add new" for buildings and rooms (campuses use listService, because they have a short code).
+// "+ Add new" for buildings and rooms (campuses use listService, because they have a short code),
+// and Settings › Locations (MF-30): rename, archive and restore.
 // A building name is unique within its campus, a room name within its building,
 // ignoring upper and lower case. New entries can only be added under non-archived parents.
 import { randomBytes } from 'node:crypto';
@@ -21,9 +22,14 @@ async function checkParent(model, id, label) {
 }
 
 // P5: a building with this name in the campus. Returns the error, or null.
-async function findDuplicateBuilding(campusId, name, campusName) {
+// `exceptId`: the building being renamed, so it never blocks itself ("d" → "D").
+async function findDuplicateBuilding(campusId, name, campusName, exceptId) {
   const existing = await prisma.building.findFirst({
-    where: { campusId, name: { equals: name, mode: 'insensitive' } },
+    where: {
+      campusId,
+      name: { equals: name, mode: 'insensitive' },
+      ...(exceptId && { id: { not: exceptId } }),
+    },
     select: { id: true, name: true, campusId: true },
   });
   return existing
@@ -34,9 +40,14 @@ async function findDuplicateBuilding(campusId, name, campusName) {
 }
 
 // P6: "D575 already exists in building D", with the room for the "Use D575" button.
-async function findDuplicateRoom(buildingId, name, buildingName) {
+// `exceptId`: the room being renamed, so it never blocks itself.
+async function findDuplicateRoom(buildingId, name, buildingName, exceptId) {
   const existing = await prisma.room.findFirst({
-    where: { buildingId, name: { equals: name, mode: 'insensitive' } },
+    where: {
+      buildingId,
+      name: { equals: name, mode: 'insensitive' },
+      ...(exceptId && { id: { not: exceptId } }),
+    },
     select: { id: true, name: true, buildingId: true },
   });
   return existing
@@ -109,6 +120,225 @@ export async function createRoom({ buildingId, name }, actorId) {
   } catch (err) {
     if (err.code === 'P2002') {
       throw (await findDuplicateRoom(buildingId, name, building.name)) ?? err;
+    }
+    throw err;
+  }
+}
+
+// ---------- Settings › Locations (A1, MF-30, admin only) ----------
+// Archive rules (MF-30, needs team agreement): a building only when all its rooms are archived,
+// a room only when no item has it as home room or current room (an item on loan has the loan's
+// room as current room, so that is covered too). Archived rooms keep their qrToken, so old
+// door labels still work and they can still be printed (02 › Labels). Restore any time, but
+// not under an archived parent: restore the campus or building first.
+
+const activeRooms = { rooms: { where: { archived: false } } };
+
+const buildingSelect = {
+  id: true,
+  name: true,
+  campusId: true,
+  archived: true,
+  campus: { select: { name: true, archived: true } },
+  _count: { select: activeRooms },
+};
+
+const roomSelect = {
+  id: true,
+  name: true,
+  buildingId: true,
+  archived: true,
+  building: { select: { name: true, archived: true } },
+};
+
+// The row as the Locations tab shows it. Never the qrToken (02 › Security).
+function buildingRow(building) {
+  return {
+    id: building.id,
+    name: building.name,
+    campusId: building.campusId,
+    archived: building.archived,
+    roomCount: building._count.rooms,
+  };
+}
+
+async function roomRow(room, db = prisma) {
+  return {
+    id: room.id,
+    name: room.name,
+    buildingId: room.buildingId,
+    archived: room.archived,
+    itemCount: await roomItemCount(room.id, db),
+  };
+}
+
+// Items that have the room as home room or current room (one item counts once).
+function roomItemCount(roomId, db = prisma) {
+  return db.item.count({ where: { OR: [{ homeRoomId: roomId }, { currentRoomId: roomId }] } });
+}
+
+function plural(count, word) {
+  return count === 1 ? `1 ${word}` : `${count} ${word}s`;
+}
+
+function parentArchived(name) {
+  return new AppError(409, 'PARENT_ARCHIVED', `${name} is archived. Restore it first.`);
+}
+
+// The archive / restore / update action for the AuditLog, and the old values of what changes.
+function auditParts(current, data) {
+  let action = 'update';
+  if (data.archived !== undefined) {
+    action = data.archived ? 'archive' : 'restore';
+  }
+  const before = Object.fromEntries(Object.keys(data).map((key) => [key, current[key]]));
+  return { action, before };
+}
+
+// Only the values that really change.
+function changedValues(current, changes) {
+  return Object.fromEntries(
+    Object.entries(changes).filter(([key, value]) => value !== current[key]),
+  );
+}
+
+// PATCH /api/admin/buildings/:id → { id, name, campusId, archived, roomCount }
+// `changes` is already validated: { name } or { archived } on its own. roomCount = rooms that
+// are not archived. No change → nothing is written.
+export async function updateBuilding(id, changes, actorId) {
+  const current = await prisma.building.findUnique({ where: { id }, select: buildingSelect });
+  if (!current) {
+    throw new AppError(404, 'NOT_FOUND', 'Not found.');
+  }
+
+  const data = changedValues(current, changes);
+  if (Object.keys(data).length === 0) {
+    return buildingRow(current);
+  }
+  const inUse = () =>
+    new AppError(
+      409,
+      'ENTRY_IN_USE',
+      `Building ${current.name} has ${plural(current._count.rooms, 'room')}, so it can't be archived. Archive its rooms first.`,
+    );
+  if (data.archived && current._count.rooms > 0) {
+    throw inUse();
+  }
+  if (data.archived === false && current.campus.archived) {
+    throw parentArchived(current.campus.name);
+  }
+  if (data.name) {
+    const duplicate = await findDuplicateBuilding(
+      current.campusId,
+      data.name,
+      current.campus.name,
+      id,
+    );
+    if (duplicate) {
+      throw duplicate;
+    }
+  }
+
+  const { action, before } = auditParts(current, data);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (data.archived) {
+        // The rule is part of the update, so a room added a moment ago still blocks it.
+        const { count } = await tx.building.updateMany({
+          where: { id, rooms: { none: { archived: false } } },
+          data,
+        });
+        if (count === 0) {
+          const again = await tx.building.findUnique({ where: { id }, select: buildingSelect });
+          current._count = again._count;
+          throw inUse();
+        }
+      } else {
+        await tx.building.update({ where: { id }, data });
+      }
+      await logChange(tx, {
+        actorId,
+        entity: 'Building',
+        entityId: id,
+        action,
+        before,
+        after: data,
+      });
+      return buildingRow(await tx.building.findUnique({ where: { id }, select: buildingSelect }));
+    });
+  } catch (err) {
+    if (err.code === 'P2002') {
+      throw (
+        (await findDuplicateBuilding(current.campusId, data.name, current.campus.name, id)) ?? err
+      );
+    }
+    throw err;
+  }
+}
+
+// PATCH /api/admin/rooms/:id → { id, name, buildingId, archived, itemCount }
+// `changes` is already validated: { name } or { archived } on its own. A rename keeps the
+// qrToken, so printed door labels stay valid. No change → nothing is written.
+export async function updateRoom(id, changes, actorId) {
+  const current = await prisma.room.findUnique({ where: { id }, select: roomSelect });
+  if (!current) {
+    throw new AppError(404, 'NOT_FOUND', 'Not found.');
+  }
+
+  const data = changedValues(current, changes);
+  if (Object.keys(data).length === 0) {
+    return roomRow(current);
+  }
+  const inUse = (count) =>
+    new AppError(
+      409,
+      'ENTRY_IN_USE',
+      `${current.name} is used by ${plural(count, 'item')}, so it can't be archived`,
+    );
+  if (data.archived) {
+    const count = await roomItemCount(id);
+    if (count > 0) {
+      throw inUse(count);
+    }
+  }
+  if (data.archived === false && current.building.archived) {
+    throw parentArchived(`Building ${current.building.name}`);
+  }
+  if (data.name) {
+    const duplicate = await findDuplicateRoom(
+      current.buildingId,
+      data.name,
+      current.building.name,
+      id,
+    );
+    if (duplicate) {
+      throw duplicate;
+    }
+  }
+
+  const { action, before } = auditParts(current, data);
+  try {
+    return await prisma.$transaction(async (tx) => {
+      if (data.archived) {
+        // The rule is part of the update, so an item added a moment ago still blocks it.
+        const { count } = await tx.room.updateMany({
+          where: { id, homeItems: { none: {} }, currentItems: { none: {} } },
+          data,
+        });
+        if (count === 0) {
+          throw inUse(await roomItemCount(id, tx));
+        }
+      } else {
+        await tx.room.update({ where: { id }, data });
+      }
+      await logChange(tx, { actorId, entity: 'Room', entityId: id, action, before, after: data });
+      return roomRow(await tx.room.findUnique({ where: { id }, select: roomSelect }), tx);
+    });
+  } catch (err) {
+    if (err.code === 'P2002') {
+      throw (
+        (await findDuplicateRoom(current.buildingId, data.name, current.building.name, id)) ?? err
+      );
     }
     throw err;
   }

@@ -13,6 +13,7 @@ import {
   getLoanRules,
   updateLoanRules,
 } from '../services/settingsService.js';
+import { updateBuilding, updateRoom } from '../services/locationService.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();
@@ -204,4 +205,27 @@ adminRouter.patch('/campuses/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
   const changes = campusChanges.parse(req.body ?? {});
   res.json(await updateEntry('campus', id, changes, req.user.id));
+});
+
+// Buildings and rooms have a name but no short code. Rename, or archive / restore on its own.
+// A building can be archived only when all its rooms are archived, a room only when no item
+// has it as home or current room (409 ENTRY_IN_USE). Restoring under an archived campus or
+// building → 409 PARENT_ARCHIVED.
+const locationChanges = entryChanges({
+  name: nameSchema.optional(),
+  archived: z.boolean().optional(),
+});
+
+// PATCH /api/admin/buildings/:id → { id, name, campusId, archived, roomCount }
+adminRouter.patch('/buildings/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = locationChanges.parse(req.body ?? {});
+  res.json(await updateBuilding(id, changes, req.user.id));
+});
+
+// PATCH /api/admin/rooms/:id → { id, name, buildingId, archived, itemCount }
+adminRouter.patch('/rooms/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = locationChanges.parse(req.body ?? {});
+  res.json(await updateRoom(id, changes, req.user.id));
 });

@@ -6,14 +6,13 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { listAudit } from '../services/auditService.js';
 import { codeSchemeSchema } from '../services/codeService.js';
 import { getCodeScheme, previewScheme, saveCodeScheme } from '../services/codeSchemeService.js';
-import { getAdminLists, updateEntry } from '../services/listService.js';
+import { codeSchema, getAdminLists, nameSchema, updateEntry } from '../services/listService.js';
 import {
   LOAN_HOUR_OPTIONS,
   REMINDER_MINUTE_OPTIONS,
   getLoanRules,
   updateLoanRules,
 } from '../services/settingsService.js';
-import { codeSchema, nameSchema } from './lookups.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();

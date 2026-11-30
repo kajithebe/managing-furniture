@@ -1,12 +1,23 @@
 // "+ Add new" for the lists with a short code: categories, brands, colours and campuses.
 // Rules (01 › Adding and editing items): names are unique within a list, ignoring upper and
 // lower case; short codes are suggested but editable, and unique within their list.
+import { z } from 'zod';
 import { prisma } from '../db.js';
 import { AppError } from '../middleware/error.js';
 import { lastChange, logChange } from './auditService.js';
-import { suggest } from './shortCodeService.js';
+import { SHORT_CODE_PATTERN, suggest } from './shortCodeService.js';
 
 export const LIST_NAMES = ['category', 'brand', 'colour', 'campus'];
+
+// The name and short code of a list entry, checked the same way by "+ Add new"
+// (routes/lookups.js) and the Settings edit routes (routes/admin.js).
+export const nameSchema = z.string().trim().min(1, 'is required').max(60);
+
+export const codeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(SHORT_CODE_PATTERN, 'must be 2–5 letters (A–Z) or digits');
 
 const models = {
   category: prisma.category,

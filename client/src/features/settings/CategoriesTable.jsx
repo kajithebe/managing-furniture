@@ -1,7 +1,7 @@
 import Button from '../../components/ui/Button.jsx';
 import Table from '../../components/ui/Table.jsx';
 import Toggle from '../../components/ui/Toggle.jsx';
-import { linkButton, usedByText } from './listActions.js';
+import ArchiveAction from './ArchiveAction.jsx';
 
 // A1 Categories table: Name, Short code, Auto-approve, Items using it, Actions.
 // autoApprove: the switch values not saved yet ({ [id]: true | false }); they are saved with
@@ -51,33 +51,7 @@ export default function CategoriesTable({
     {
       key: 'actions',
       header: 'Actions',
-      render: (category) => {
-        if (category.archived) {
-          return (
-            <button type="button" className={linkButton} onClick={() => onArchive(category, false)}>
-              Restore
-            </button>
-          );
-        }
-        const inUse = category.itemCount > 0;
-        return (
-          <span title={inUse ? usedByText(category.itemCount) : undefined}>
-            <button
-              type="button"
-              className={linkButton}
-              disabled={inUse}
-              aria-label={
-                inUse
-                  ? `Archive ${category.name}, not possible: ${usedByText(category.itemCount)}`
-                  : `Archive ${category.name}`
-              }
-              onClick={() => onArchive(category, true)}
-            >
-              Archive
-            </button>
-          </span>
-        );
-      },
+      render: (category) => <ArchiveAction entry={category} onArchive={onArchive} />,
     },
   ];
 

@@ -4,11 +4,13 @@ import LoadError from '../../components/ui/LoadError.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import AddEntryDialog from '../items/AddEntryDialog.jsx';
 import CategoriesTable from './CategoriesTable.jsx';
+import EntryListCard from './EntryListCard.jsx';
 import SettingsFooter from './SettingsFooter.jsx';
 
 // /admin/settings/categories – A1 Categories: the categories with their Auto-approve switch
-// (saved with "Save changes"), "+ Add category" (the P1 pop-up from "+ Add new"), Archive
-// (only when no item uses the category) and Restore (with "Show archived").
+// (saved with "Save changes"), then the Brands and Colours cards. "+ Add category / brand /
+// colour" open the P1–P3 pop-ups from "+ Add new"; Archive (only when no item uses the entry)
+// and Restore (with "Show archived") act at once.
 // SettingsPage shows the heading and the tabs above it.
 export default function CategoriesTab() {
   // A new value loads the lists again, e.g. after a save. The old lists stay on screen meanwhile.
@@ -17,7 +19,7 @@ export default function CategoriesTab() {
   const [showArchived, setShowArchived] = useState(false);
   // Auto-approve switches changed but not saved yet: { [categoryId]: true | false }.
   const [autoApprove, setAutoApprove] = useState({});
-  const [adding, setAdding] = useState(null); // 'category' while the pop-up is open
+  const [adding, setAdding] = useState(null); // 'category', 'brand' or 'colour' while a pop-up is open
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -111,6 +113,24 @@ export default function CategoriesTab() {
         onArchive={(category, archived) => setArchived('category', category, archived)}
         onAdd={() => setAdding('category')}
         onShowArchivedChange={setShowArchived}
+      />
+
+      <EntryListCard
+        title="Brands"
+        addLabel="+ Add brand"
+        entries={lists.brands}
+        showArchived={showArchived}
+        onAdd={() => setAdding('brand')}
+        onArchive={(brand, archived) => setArchived('brand', brand, archived)}
+      />
+
+      <EntryListCard
+        title="Colours"
+        addLabel="+ Add colour"
+        entries={lists.colours}
+        showArchived={showArchived}
+        onAdd={() => setAdding('colour')}
+        onArchive={(colour, archived) => setArchived('colour', colour, archived)}
       />
 
       {error && (

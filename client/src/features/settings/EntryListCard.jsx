@@ -1,11 +1,12 @@
 import Button from '../../components/ui/Button.jsx';
 import Card from '../../components/ui/Card.jsx';
 import SortableTable from '../dashboard/SortableTable.jsx';
-import ArchiveAction from './ArchiveAction.jsx';
+import RowActions from './RowActions.jsx';
 
 // The Brands and Colours cards on the Categories tab (A1): heading, "+ Add brand" /
 // "+ Add colour", and a table with Name, Short code, Items using it (all sortable) and
-// Actions. Archive and Restore act at once; Archive is disabled while items use the entry.
+// Actions (Edit / Archive). Edit, Archive and Restore act at once; Archive is disabled while
+// items use the entry.
 // Archived entries are shown only with "Show archived" (the switch above the Categories table).
 export default function EntryListCard({
   title,
@@ -13,6 +14,7 @@ export default function EntryListCard({
   entries,
   showArchived,
   onAdd,
+  onEdit,
   onArchive,
 }) {
   const rows = entries.filter((entry) => showArchived || !entry.archived);
@@ -40,7 +42,7 @@ export default function EntryListCard({
     {
       key: 'actions',
       header: 'Actions',
-      render: (entry) => <ArchiveAction entry={entry} onArchive={onArchive} />,
+      render: (entry) => <RowActions entry={entry} onEdit={onEdit} onArchive={onArchive} />,
     },
   ];
 

@@ -9,8 +9,9 @@ import SettingsFooter from './SettingsFooter.jsx';
 
 // /admin/settings/categories – A1 Categories: the categories with their Auto-approve switch
 // (saved with "Save changes"), then the Brands and Colours cards. "+ Add category / brand /
-// colour" open the P1–P3 pop-ups from "+ Add new"; Archive (only when no item uses the entry)
-// and Restore (with "Show archived") act at once.
+// colour" open the P1–P3 pop-ups from "+ Add new", and Edit opens the same pop-up with the
+// entry's name and short code; Archive (only when no item uses the entry) and Restore (with
+// "Show archived") act at once.
 // SettingsPage shows the heading and the tabs above it.
 export default function CategoriesTab() {
   // A new value loads the lists again, e.g. after a save. The old lists stay on screen meanwhile.
@@ -19,7 +20,8 @@ export default function CategoriesTab() {
   const [showArchived, setShowArchived] = useState(false);
   // Auto-approve switches changed but not saved yet: { [categoryId]: true | false }.
   const [autoApprove, setAutoApprove] = useState({});
-  const [adding, setAdding] = useState(null); // 'category', 'brand' or 'colour' while a pop-up is open
+  // The open pop-up: { kind } to add, { kind, entry } to edit; null when none is open.
+  const [dialog, setDialog] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -111,7 +113,8 @@ export default function CategoriesTab() {
         autoApprove={autoApprove}
         onAutoApproveChange={changeAutoApprove}
         onArchive={(category, archived) => setArchived('category', category, archived)}
-        onAdd={() => setAdding('category')}
+        onAdd={() => setDialog({ kind: 'category' })}
+        onEdit={(category) => setDialog({ kind: 'category', entry: category })}
         onShowArchivedChange={setShowArchived}
       />
 
@@ -120,7 +123,8 @@ export default function CategoriesTab() {
         addLabel="+ Add brand"
         entries={lists.brands}
         showArchived={showArchived}
-        onAdd={() => setAdding('brand')}
+        onAdd={() => setDialog({ kind: 'brand' })}
+        onEdit={(brand) => setDialog({ kind: 'brand', entry: brand })}
         onArchive={(brand, archived) => setArchived('brand', brand, archived)}
       />
 
@@ -129,7 +133,8 @@ export default function CategoriesTab() {
         addLabel="+ Add colour"
         entries={lists.colours}
         showArchived={showArchived}
-        onAdd={() => setAdding('colour')}
+        onAdd={() => setDialog({ kind: 'colour' })}
+        onEdit={(colour) => setDialog({ kind: 'colour', entry: colour })}
         onArchive={(colour, archived) => setArchived('colour', colour, archived)}
       />
 
@@ -148,17 +153,31 @@ export default function CategoriesTab() {
 
       <Toast className="mt-4" message={toast} onDismiss={() => setToast('')} />
 
-      {adding && (
+      {dialog && !dialog.entry && (
         <AddEntryDialog
-          kind={adding}
+          kind={dialog.kind}
           onAdded={(entry) => {
-            setAdding(null);
+            setDialog(null);
             setToast(`${entry.name} added`);
             reload();
           }}
           // "Use Chair": the entry already exists, so there is nothing to add.
-          onUse={() => setAdding(null)}
-          onClose={() => setAdding(null)}
+          onUse={() => setDialog(null)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog?.entry && (
+        <AddEntryDialog
+          kind={dialog.kind}
+          entry={dialog.entry}
+          submit={(body) => updateListEntry(dialog.kind, dialog.entry.id, body)}
+          onAdded={(entry) => {
+            setDialog(null);
+            setToast(`${entry.name} saved`);
+            reload();
+          }}
+          onClose={() => setDialog(null)}
         />
       )}
     </>

@@ -1,17 +1,18 @@
 import Button from '../../components/ui/Button.jsx';
 import Table from '../../components/ui/Table.jsx';
 import Toggle from '../../components/ui/Toggle.jsx';
-import ArchiveAction from './ArchiveAction.jsx';
+import RowActions from './RowActions.jsx';
 
 // A1 Categories table: Name, Short code, Auto-approve, Items using it, Actions.
 // autoApprove: the switch values not saved yet ({ [id]: true | false }); they are saved with
-// "Save changes". Archive and Restore act at once.
+// "Save changes". Edit, Archive and Restore act at once.
 // Archive is disabled while items use the category ("Used by 214 items").
 export default function CategoriesTable({
   categories,
   showArchived,
   autoApprove,
   onAutoApproveChange,
+  onEdit,
   onArchive,
   onAdd,
   onShowArchivedChange,
@@ -51,7 +52,7 @@ export default function CategoriesTable({
     {
       key: 'actions',
       header: 'Actions',
-      render: (category) => <ArchiveAction entry={category} onArchive={onArchive} />,
+      render: (category) => <RowActions entry={category} onEdit={onEdit} onArchive={onArchive} />,
     },
   ];
 

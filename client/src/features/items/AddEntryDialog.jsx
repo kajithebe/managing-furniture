@@ -8,10 +8,22 @@ import Toggle from '../../components/ui/Toggle.jsx';
 // "+ Add new" pop-ups P1–P6 (design-screens › pop-ups). One component for all six lists:
 // category, brand, colour and campus have a short code (P1–P4; category also "Approve
 // automatically"); building and room have only a name and show where they are added (P5, P6).
+// With `entry`, the same pop-up edits that entry (Settings › Categories, Edit): the fields start
+// with its name and short code, there is no suggestion, and the button is "Save".
 const ENTRY_KINDS = {
-  category: { title: 'Add new category', button: 'Add category', hasCode: true },
-  brand: { title: 'Add new brand', button: 'Add brand', hasCode: true },
-  colour: { title: 'Add new colour', button: 'Add colour', hasCode: true },
+  category: {
+    title: 'Add new category',
+    editTitle: 'Edit category',
+    button: 'Add category',
+    hasCode: true,
+  },
+  brand: { title: 'Add new brand', editTitle: 'Edit brand', button: 'Add brand', hasCode: true },
+  colour: {
+    title: 'Add new colour',
+    editTitle: 'Edit colour',
+    button: 'Add colour',
+    hasCode: true,
+  },
   campus: { title: 'Add new campus', button: 'Add campus', hasCode: true },
   building: { title: 'Add new building', button: 'Add building', nameLabel: 'Building name' },
   room: { title: 'Add new room', button: 'Add room', nameLabel: 'Room name' },
@@ -21,15 +33,18 @@ const CODE_PATTERN = /^[A-Z0-9]{2,5}$/;
 const SUGGEST_DELAY_MS = 300;
 
 // kind: a key of ENTRY_KINDS. parent (building, room): { id, text } with text such as
-// "Campus: Karaportti" or "Karaportti · Building D". onAdded(entry) gets the new entry,
-// onUse(entry) the existing one ("Use Chair").
-export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }) {
+// "Campus: Karaportti" or "Karaportti · Building D". onAdded(entry) gets the saved entry,
+// onUse(entry) the existing one ("Use Chair"; the button is left out without onUse).
+// Editing: entry is the entry to edit and submit(body) saves { name, code } → the saved entry.
+export default function AddEntryDialog({ kind, parent, entry, submit, onAdded, onUse, onClose }) {
   const config = ENTRY_KINDS[kind];
-  const [name, setName] = useState('');
+  const editing = Boolean(entry);
+  const [name, setName] = useState(entry?.name ?? '');
   const [nameTouched, setNameTouched] = useState(false);
-  const [code, setCode] = useState('');
-  // Once the user types a code, the suggestion no longer replaces it.
-  const [codeEdited, setCodeEdited] = useState(false);
+  const [code, setCode] = useState(entry?.code ?? '');
+  // Once the user types a code, the suggestion no longer replaces it. An edited entry already
+  // has its code, so no suggestion is fetched for it.
+  const [codeEdited, setCodeEdited] = useState(editing);
   const [suggested, setSuggested] = useState('');
   const [autoApprove, setAutoApprove] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -39,7 +54,7 @@ export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }
   // Suggested short code ("Suggested: CHR · you can change it"), a moment after typing stops.
   const trimmedName = name.trim();
   useEffect(() => {
-    if (!config.hasCode || !trimmedName) return undefined;
+    if (editing || !config.hasCode || !trimmedName) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       suggestShortCode(kind, trimmedName, { signal: controller.signal })
@@ -53,10 +68,12 @@ export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }
       clearTimeout(timer);
       controller.abort();
     };
-  }, [kind, config.hasCode, trimmedName, codeEdited]);
+  }, [kind, config.hasCode, trimmedName, codeEdited, editing]);
 
   const nameError = nameTouched && !trimmedName ? `Enter a ${kind} name` : undefined;
   const valid = trimmedName && (!config.hasCode || CODE_PATTERN.test(code));
+  // Editing without a change: nothing to save.
+  const unchanged = editing && trimmedName === entry.name && code === entry.code;
 
   async function save() {
     if (!valid || saving) return;
@@ -64,11 +81,11 @@ export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }
     setServerError(null);
     const body = { name: trimmedName };
     if (config.hasCode) body.code = code;
-    if (kind === 'category') body.autoApprove = autoApprove;
+    if (kind === 'category' && !editing) body.autoApprove = autoApprove;
     if (kind === 'building') body.campusId = parent.id;
     if (kind === 'room') body.buildingId = parent.id;
     try {
-      onAdded(await createLookupEntry(kind, body));
+      onAdded(await (submit ? submit(body) : createLookupEntry(kind, body)));
     } catch (error) {
       setSaving(false);
       if (error.code === 'DUPLICATE_NAME') {
@@ -89,11 +106,11 @@ export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }
   return (
     <Modal
       open
-      title={config.title}
+      title={editing ? config.editTitle : config.title}
       onClose={close}
       onSave={save}
-      saveLabel={saving ? 'Saving…' : config.button}
-      saveDisabled={!valid || saving || serverError?.field === 'name'}
+      saveLabel={saving ? 'Saving…' : editing ? 'Save' : config.button}
+      saveDisabled={!valid || unchanged || saving || serverError?.field === 'name'}
     >
       {parent && <p className="text-[15px] text-muted">{parent.text}</p>}
 
@@ -113,7 +130,7 @@ export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }
             onBlur={() => setNameTouched(true)}
           />
         </div>
-        {serverError?.existing && (
+        {serverError?.existing && onUse && (
           <Button variant="secondary" onClick={() => onUse(serverError.existing)}>
             Use {serverError.existing.name}
           </Button>
@@ -140,10 +157,15 @@ export default function AddEntryDialog({ kind, parent, onAdded, onUse, onClose }
           <p className="mt-3 text-xs text-muted">
             2–5 characters · capital letters and digits only · unique in this list
           </p>
+          {editing && (
+            <p className="mt-1 text-xs text-muted">
+              Existing asset codes never change. A new short code is used for new items.
+            </p>
+          )}
         </div>
       )}
 
-      {kind === 'category' && (
+      {kind === 'category' && !editing && (
         <div>
           <Toggle
             id="add-category-auto-approve"

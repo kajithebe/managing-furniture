@@ -32,7 +32,8 @@ export default function Select({
         className={classes}
         {...rest}
       >
-        <option value="">{placeholder}</option>
+        {/* placeholder={null}: no empty choice, for a select that always has a value. */}
+        {placeholder !== null && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

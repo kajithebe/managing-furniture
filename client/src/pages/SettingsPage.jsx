@@ -3,6 +3,7 @@ import Card from '../components/ui/Card.jsx';
 import AssetCodesTab from '../features/settings/AssetCodesTab.jsx';
 import CategoriesTab from '../features/settings/CategoriesTab.jsx';
 import LoanRulesTab from '../features/settings/LoanRulesTab.jsx';
+import LocationsTab from '../features/settings/LocationsTab.jsx';
 import { SETTINGS_TABS } from '../features/settings/settingsTabs.js';
 
 const focusRing =
@@ -13,6 +14,7 @@ const focusRing =
 const TAB_CONTENT = {
   rules: LoanRulesTab,
   categories: CategoriesTab,
+  locations: LocationsTab,
   codes: AssetCodesTab,
 };
 

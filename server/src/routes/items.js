@@ -4,6 +4,7 @@
 // GET  /api/items             moderator  M5 list: filters, search, sorting, paging → { data, total }
 // GET  /api/items/:code       user       one item with rooms, category rule and shown status
 // POST /api/items             moderator  create 1–200 items; returns an array of created items
+// GET  /api/items/import/template  moderator  the CSV template for the import (MF-26)
 // POST /api/items/import      moderator  CSV import (MF-26): { csv, dryRun } → report + new codes
 // PATCH /api/items/:code      moderator  edit details and rooms (code read-only); returns the item
 // PATCH /api/items/:code/status    moderator  change condition with a reason (MF-29); returns the item
@@ -14,6 +15,7 @@ import { z } from 'zod';
 import { prisma } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { itemCodeParts, previewCodes } from '../services/codeService.js';
+import { importTemplate } from '../services/importRules.js';
 import { importItems } from '../services/importService.js';
 import {
   changeCondition,
@@ -134,6 +136,13 @@ itemsRouter.get('/next-code', moderator, async (req, res) => {
   const { quantity, ...ids } = nextCodeQuerySchema.parse(req.query);
   const parts = await itemCodeParts(prisma, ids);
   res.json(await previewCodes(prisma, quantity, parts));
+});
+
+// The import template (MF-26): a CSV file with the column headers only.
+itemsRouter.get('/import/template', moderator, (req, res) => {
+  res.attachment('item-import-template.csv');
+  res.type('text/csv; charset=utf-8');
+  res.send(importTemplate());
 });
 
 // Every logged-in user: this is the page a QR scan opens.

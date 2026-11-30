@@ -297,3 +297,24 @@ describe('POST /api/items/import (import)', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/items/import/template', () => {
+  it('downloads the template as a CSV file', async () => {
+    const res = await request(createApp())
+      .get('/api/items/import/template')
+      .set('Cookie', loginAs('MODERATOR'));
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('text/csv; charset=utf-8');
+    expect(res.headers['content-disposition']).toMatch(
+      /^attachment; filename="?item-import-template\.csv"?$/,
+    );
+    expect(res.text).toBe(`\uFEFF${IMPORT_COLUMNS.join(';')}\r\n`);
+  });
+
+  it('is for moderators and admins (403 for a student)', async () => {
+    const res = await request(createApp())
+      .get('/api/items/import/template')
+      .set('Cookie', loginAs('USER'));
+    expect(res.status).toBe(403);
+  });
+});

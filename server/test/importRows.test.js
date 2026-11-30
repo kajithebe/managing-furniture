@@ -1,7 +1,12 @@
 // Item import (MF-26): reading the CSV file and checking each row with the Add item rules.
 // Pure functions, so no database is needed.
 import { describe, expect, it } from 'vitest';
-import { checkRows, IMPORT_COLUMNS, readImportFile } from '../src/services/importRules.js';
+import {
+  checkRows,
+  IMPORT_COLUMNS,
+  importTemplate,
+  readImportFile,
+} from '../src/services/importRules.js';
 
 const HEADER = IMPORT_COLUMNS.join(';');
 
@@ -225,5 +230,18 @@ describe('checkRows', () => {
     const { valid, errors } = checkRows(rows, LOOKUPS);
     expect(valid.map((entry) => entry.row)).toEqual([2, 4]);
     expect(errors).toEqual([{ row: 3, messages: ['Category "Desk" not found'] }]);
+  });
+});
+
+describe('importTemplate', () => {
+  it('is the header line only, with a BOM and ; like the reports', () => {
+    expect(importTemplate()).toBe(`\uFEFF${IMPORT_COLUMNS.join(';')}\r\n`);
+  });
+
+  it('can be filled in and read back', () => {
+    const filled = `${importTemplate()}${line({ Category: 'Chair', ...HOME })}\r\n`;
+    const { valid, errors } = checkRows(readImportFile(filled), LOOKUPS);
+    expect(errors).toEqual([]);
+    expect(valid[0].item.categoryId).toBe(1);
   });
 });

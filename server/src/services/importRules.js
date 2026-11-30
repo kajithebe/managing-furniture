@@ -4,7 +4,7 @@
 // No database here (like loanRules.js), so the tests need no mocks; importService.js loads the
 // lists and saves the items.
 import { AppError } from '../middleware/error.js';
-import { parseCsv } from '../utils/csv.js';
+import { parseCsv, toCsv } from '../utils/csv.js';
 
 // The template's columns, in this order.
 export const IMPORT_COLUMNS = [
@@ -23,6 +23,16 @@ export const IMPORT_COLUMNS = [
 ];
 
 export const MAX_IMPORT_ROWS = 1000;
+
+// GET /api/items/import/template: the header line only, written by the app's CSV writer
+// (UTF-8 with BOM, ;), so Excel opens it with one column per field. No example row: it would
+// be imported as an item if the moderator forgot to delete it.
+export function importTemplate() {
+  return toCsv(
+    IMPORT_COLUMNS.map((column) => ({ header: column, value: () => '' })),
+    [],
+  );
+}
 
 // Status column → Item.condition. "Available" is what the app shows for Good.
 const STATUSES = {

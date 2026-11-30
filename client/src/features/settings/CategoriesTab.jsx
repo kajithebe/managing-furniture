@@ -173,6 +173,7 @@ export default function CategoriesTab() {
           entry={dialog.entry}
           submit={(body) => updateListEntry(dialog.kind, dialog.entry.id, body)}
           onAdded={(entry) => {
+            if (dialog.kind === 'category') changeAutoApprove(entry, entry.autoApprove);
             setDialog(null);
             setToast(`${entry.name} saved`);
             reload();

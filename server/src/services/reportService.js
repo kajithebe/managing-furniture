@@ -178,9 +178,6 @@ function loanRow(loan, rooms, now) {
 // LoanItem statuses where the item really left its room. Waiting and declined items never moved.
 const MOVED_STATUSES = ['APPROVED', 'OVERDUE', 'RETURNED'];
 
-// How many entries "top categories" and "busiest rooms" show.
-const TOP_COUNT = 3;
-
 // Value → how many times it appears.
 function countBy(values) {
   const counts = new Map();
@@ -188,24 +185,42 @@ function countBy(values) {
   return counts;
 }
 
-// The TOP_COUNT biggest counts, biggest first; equal counts keep a fixed order (by key).
-function top(counts) {
-  return [...counts]
-    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .slice(0, TOP_COUNT);
+// The [value, count] that appears most often; equal counts keep a fixed order (by value).
+// undefined when there is nothing to count.
+function mostCommon(counts) {
+  return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))[0];
 }
 
-// The Loans summary (01 › Reports) over ALL loans that match the filters, not only one page:
+// An item that should be back by now: returned (with a return time), "Not yet returned"
+// (OVERDUE), or still out after the due time (the few minutes before the MF-20 job marks it
+// OVERDUE). The same rule as isLate().
+function isDue(loanItem, now) {
+  return (
+    Boolean(loanItem.returnedAt) ||
+    loanItem.status === 'OVERDUE' ||
+    (loanItem.status === 'APPROVED' && loanItem.loan.dueAt < now)
+  );
+}
+
+// The Loans summary over ALL loans that match the filters, not only one page:
 // - itemsMoved: items that really left their room (approved, not yet returned or returned)
-// - onTimePercent: returned items that came back by the due time, in whole percent; null when
-//   nothing has been returned yet. Returned items without a return time are skipped.
-// - topCategories: categories with the most moved items
-// - busiestRooms: rooms with the most moves; each moved item counts once for the room it came
-//   from and once for the room it went to
-async function loansSummary(where) {
+// - onTimePercent: of the items that should be back by now, the ones returned by the due
+//   time, in whole percent; items still out after the due time count as not on time.
+//   null when no item is due yet. Returned items without a return time are skipped.
+// - mostBorrowed: the category with the most moved items
+// - busiestRoom: the room with the most moves; each moved item counts once for the room it
+//   came from and once for the room it went to
+// With a Category filter, only items of that category are counted, not the other items of
+// the same loans.
+async function loansSummary(where, category, now) {
   const moved = await prisma.loanItem.findMany({
-    where: { loan: where, status: { in: MOVED_STATUSES } },
+    where: {
+      loan: where,
+      status: { in: MOVED_STATUSES },
+      ...(category && { item: { categoryId: category } }),
+    },
     select: {
+      status: true,
       returnedAt: true,
       fromRoomId: true,
       loan: { select: { dueAt: true, toRoomId: true } },
@@ -213,26 +228,26 @@ async function loansSummary(where) {
     },
   });
 
-  const returned = moved.filter((loanItem) => loanItem.returnedAt);
-  const onTime = returned.filter((loanItem) => loanItem.returnedAt <= loanItem.loan.dueAt);
+  const due = moved.filter((loanItem) => isDue(loanItem, now));
+  const onTime = due.filter(
+    (loanItem) => loanItem.returnedAt && loanItem.returnedAt <= loanItem.loan.dueAt,
+  );
 
-  const categories = top(countBy(moved.map((loanItem) => loanItem.item.category.name)));
-  const roomCounts = top(
+  const topCategory = mostCommon(countBy(moved.map((loanItem) => loanItem.item.category.name)));
+  const room = mostCommon(
     countBy(
       moved.flatMap((loanItem) => [loanItem.fromRoomId, loanItem.loan.toRoomId]).filter(Boolean),
     ),
   );
-  const rooms = await roomsById(roomCounts.map(([id]) => id));
+  const rooms = room ? await roomsById([room[0]]) : new Map();
 
   return {
     itemsMoved: moved.length,
-    onTimePercent: returned.length ? Math.round((onTime.length / returned.length) * 100) : null,
-    topCategories: categories.map(([name, count]) => ({ name, count })),
-    busiestRooms: roomCounts.map(([id, count]) => ({
-      id,
-      name: rooms.get(id)?.name ?? null,
-      count,
-    })),
+    onTimePercent: due.length ? Math.round((onTime.length / due.length) * 100) : null,
+    mostBorrowed: topCategory ? { name: topCategory[0], count: topCategory[1] } : null,
+    busiestRoom: room
+      ? { id: room[0], name: rooms.get(room[0])?.name ?? null, count: room[1] }
+      : null,
   };
 }
 
@@ -250,14 +265,14 @@ async function findLoanRows(where, { skip, take }, now) {
 }
 
 // GET /api/reports/loans → { data, total, summary } for one page, newest loan first.
-// summary: { loans, itemsMoved, onTimePercent, topCategories, busiestRooms } for all matching
+// summary: { loans, itemsMoved, onTimePercent, mostBorrowed, busiestRoom } for all matching
 // loans. filters: { from, to, category, room, status, page, pageSize }, already validated.
 export async function loansReport({ page, pageSize, ...filters }, now = new Date()) {
   const where = loansWhere(filters);
   const [total, data, summary] = await Promise.all([
     prisma.loan.count({ where }),
     findLoanRows(where, { skip: (page - 1) * pageSize, take: pageSize }, now),
-    loansSummary(where),
+    loansSummary(where, filters.category, now),
   ]);
   return { data, total, summary: { loans: total, ...summary } };
 }

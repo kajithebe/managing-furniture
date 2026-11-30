@@ -219,12 +219,20 @@ describe('loansReport', () => {
   });
 });
 
-// A moved loan item as the summary query returns it.
-function moved(category, fromRoomId, toRoomId, returnedAt = null) {
+// A moved loan item as the summary query returns it. Due 9 Nov 12:00, before NOW.
+function moved(
+  category,
+  fromRoomId,
+  toRoomId,
+  status,
+  returnedAt = null,
+  dueAt = '2026-11-09T12:00:00Z',
+) {
   return {
+    status,
     returnedAt: returnedAt && new Date(returnedAt),
     fromRoomId,
-    loan: { dueAt: new Date('2026-11-09T12:00:00Z'), toRoomId },
+    loan: { dueAt: new Date(dueAt), toRoomId },
     item: { category: { name: category } },
   };
 }
@@ -242,63 +250,70 @@ describe('loansReport summary', () => {
     );
   });
 
-  it('gives loans, items moved, % on time, top categories and busiest rooms', async () => {
+  it('counts only items of the chosen category, not the other items of the same loans', async () => {
+    await loansReport({ category: 4, page: 1, pageSize: 25 }, NOW);
+    expect(prisma.loanItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          loan: { AND: [{ items: { some: { item: { categoryId: 4 } } } }] },
+          status: { in: ['APPROVED', 'OVERDUE', 'RETURNED'] },
+          item: { categoryId: 4 },
+        },
+      }),
+    );
+  });
+
+  it('gives loans, items moved, % on time, most borrowed and busiest room', async () => {
     prisma.loan.count.mockResolvedValue(2);
     prisma.loanItem.findMany.mockResolvedValue([
-      moved('Chair', 1, 2, '2026-11-09T11:55:00Z'), // on time
-      moved('Chair', 1, 2, '2026-11-09T12:10:00Z'), // late
-      moved('Table', 5, 2), // still out: not counted in % on time
+      moved('Chair', 1, 2, 'RETURNED', '2026-11-09T11:55:00Z'), // on time
+      moved('Chair', 1, 2, 'RETURNED', '2026-11-09T12:10:00Z'), // back late
+      moved('Chair', 1, 2, 'OVERDUE'), // not yet returned
+      moved('Table', 5, 2, 'APPROVED'), // still out after the due time
     ]);
-    prisma.room.findMany.mockResolvedValue([
-      { id: 1, name: 'D569' },
-      { id: 2, name: 'D751' },
-      { id: 5, name: 'D512' },
-    ]);
+    prisma.room.findMany.mockResolvedValue([{ id: 2, name: 'D751' }]);
 
     const { summary } = await loansReport({ page: 1, pageSize: 25 }, NOW);
 
     expect(summary).toEqual({
       loans: 2,
-      itemsMoved: 3,
-      onTimePercent: 50,
-      topCategories: [
-        { name: 'Chair', count: 2 },
-        { name: 'Table', count: 1 },
-      ],
-      // D751 is the target room 3 times, D569 the from-room twice, D512 once.
-      busiestRooms: [
-        { id: 2, name: 'D751', count: 3 },
-        { id: 1, name: 'D569', count: 2 },
-        { id: 5, name: 'D512', count: 1 },
-      ],
+      itemsMoved: 4,
+      // 1 of the 4 items that should be back came back on time.
+      onTimePercent: 25,
+      mostBorrowed: { name: 'Chair', count: 3 },
+      // D751 is the target room of all 4 items; D569 is the from-room of 3.
+      busiestRoom: { id: 2, name: 'D751', count: 4 },
     });
   });
 
-  it('shows no % on time while nothing has been returned', async () => {
+  it('does not count items that are out but not due yet', async () => {
+    prisma.loanItem.findMany.mockResolvedValue([
+      moved('Chair', 1, 2, 'RETURNED', '2026-11-20T09:00:00Z', '2026-11-20T12:00:00Z'),
+      moved('Chair', 1, 2, 'APPROVED', null, '2026-11-20T12:00:00Z'),
+    ]);
+    const { summary } = await loansReport({ page: 1, pageSize: 25 }, NOW);
+    expect(summary.onTimePercent).toBe(100);
+  });
+
+  it('shows no % on time, category or room when nothing has moved', async () => {
     const { summary } = await loansReport({ page: 1, pageSize: 25 }, NOW);
     expect(summary).toEqual({
       loans: 0,
       itemsMoved: 0,
       onTimePercent: null,
-      topCategories: [],
-      busiestRooms: [],
+      mostBorrowed: null,
+      busiestRoom: null,
     });
   });
 
-  it('shows at most 3 categories, biggest first', async () => {
+  it('picks the category with the most moved items', async () => {
     prisma.loanItem.findMany.mockResolvedValue([
-      moved('Sofa', 1, 2),
-      moved('Chair', 1, 2),
-      moved('Chair', 1, 2),
-      moved('Table', 1, 2),
-      moved('Stool', 1, 2),
+      moved('Sofa', 1, 2, 'APPROVED'),
+      moved('Table', 1, 2, 'APPROVED'),
+      moved('Table', 1, 2, 'APPROVED'),
     ]);
     const { summary } = await loansReport({ page: 1, pageSize: 25 }, NOW);
-    expect(summary.topCategories).toEqual([
-      { name: 'Chair', count: 2 },
-      { name: 'Sofa', count: 1 },
-      { name: 'Stool', count: 1 },
-    ]);
+    expect(summary.mostBorrowed).toEqual({ name: 'Table', count: 2 });
   });
 });
 

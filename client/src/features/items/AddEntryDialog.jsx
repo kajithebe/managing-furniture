@@ -10,7 +10,8 @@ import Toggle from '../../components/ui/Toggle.jsx';
 // automatically"); building and room have only a name and show where they are added (P5, P6).
 // With `entry`, the same pop-up edits that entry (P7 Edit category / brand / colour, from
 // Settings › Categories): the fields start with its values, the button is "Save changes", and
-// a line says that a new short code is used only for new items.
+// a line says that a new short code is used only for new items. Settings › Locations (MF-30)
+// uses it the same way to rename a campus, building or room.
 const ENTRY_KINDS = {
   category: {
     title: 'Add new category',
@@ -25,9 +26,24 @@ const ENTRY_KINDS = {
     button: 'Add colour',
     hasCode: true,
   },
-  campus: { title: 'Add new campus', button: 'Add campus', hasCode: true },
-  building: { title: 'Add new building', button: 'Add building', nameLabel: 'Building name' },
-  room: { title: 'Add new room', button: 'Add room', nameLabel: 'Room name' },
+  campus: {
+    title: 'Add new campus',
+    editTitle: 'Rename campus',
+    button: 'Add campus',
+    hasCode: true,
+  },
+  building: {
+    title: 'Add new building',
+    editTitle: 'Rename building',
+    button: 'Add building',
+    nameLabel: 'Building name',
+  },
+  room: {
+    title: 'Add new room',
+    editTitle: 'Rename room',
+    button: 'Add room',
+    nameLabel: 'Room name',
+  },
 };
 
 const CODE_PATTERN = /^[A-Z0-9]{2,5}$/;
@@ -78,7 +94,7 @@ export default function AddEntryDialog({ kind, parent, entry, submit, onAdded, o
   const unchanged =
     editing &&
     trimmedName === entry.name &&
-    code === entry.code &&
+    (!config.hasCode || code === entry.code) &&
     (kind !== 'category' || autoApprove === entry.autoApprove);
 
   async function save() {
@@ -180,7 +196,7 @@ export default function AddEntryDialog({ kind, parent, entry, submit, onAdded, o
         </div>
       )}
 
-      {editing && (
+      {editing && config.hasCode && (
         <p className="text-sm text-muted">Changing a short code affects only codes of new items.</p>
       )}
 

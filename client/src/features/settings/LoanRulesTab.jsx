@@ -99,6 +99,7 @@ export default function LoanRulesTab() {
           <Select
             id="max-loan-hours"
             label="Longest loan time"
+            hint="1, 2, 3, 4, 6, 8, 24 hours"
             placeholder={null}
             options={HOUR_OPTIONS}
             value={String(form.maxLoanHours)}
@@ -107,6 +108,7 @@ export default function LoanRulesTab() {
           <Select
             id="reminder-minutes"
             label="Reminder before due time"
+            hint="15, 30, 60 minutes"
             placeholder={null}
             options={MINUTE_OPTIONS}
             value={String(form.reminderMinutes)}

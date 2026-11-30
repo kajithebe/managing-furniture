@@ -19,7 +19,7 @@ import ReturnStep, { ErrorBox, LinkButton, SuccessBox } from './ReturnStep.jsx';
 // Every item is saved at once with its own POST /loans/:id/return (suggested in 02 › Return),
 // so items scanned before the student leaves still count. The reply is the whole loan, and
 // onLoanChange(loan) gives it to the page: the ticks and "3 of 5 scanned" come from it.
-// roomRef is how the room was chosen in step 1: { roomQrToken } or { roomId }.
+// roomRef is the scanned door QR from step 1: { roomQrToken }.
 // "Finish return" calls onFinish(), after the "Finish return?" pop-up when items are left.
 export default function ReturnItemsStep({ loan, room, roomRef, onLoanChange, onFinish }) {
   const [error, setError] = useState('');

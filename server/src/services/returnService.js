@@ -40,7 +40,7 @@ export async function returnItems(userId, loanId, { roomQrToken, itemCodes }) {
       throw new AppError(404, 'NOT_FOUND', 'Not found.');
     }
 
-    // The scanned door QR (S8 or S12); typing the room is not possible (decided 30 Nov 2026).
+    // The scanned door QR (S8 or S12); typing the room is not possible.
     const room = await tx.room.findUnique({
       where: { qrToken: roomQrToken },
       select: { id: true, name: true },

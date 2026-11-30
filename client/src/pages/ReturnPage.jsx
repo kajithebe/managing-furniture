@@ -27,7 +27,7 @@ export default function ReturnPage() {
   const [attempt, setAttempt] = useState(0);
   const requestKey = `${loanId}#${attempt}`;
   const [result, setResult] = useState({ key: null, loan: null, failed: false });
-  // The home room checked in step 1: { room: { id, name }, roomRef: { roomQrToken } | { roomId },
+  // The home room checked in step 1: { room: { id, name }, roomRef: { roomQrToken },
   // alreadyBackIds }. alreadyBackIds: items already returned before this visit (for S10).
   const [chosen, setChosen] = useState(null);
   // True after "Finish return": S10 Return done.

@@ -130,7 +130,7 @@ describe('POST /api/loans/:id/return', () => {
     expect(prisma.loan.findFirst.mock.calls[0][0].where).toEqual({ id: 9, userId: 7 });
   });
 
-  // The room must be scanned (decided 30 Nov 2026): no roomId, no body without roomQrToken.
+  // The room must be scanned: no roomId, no body without roomQrToken.
   it.each([
     ['without roomQrToken', { itemCodes: ['MP-00123'] }],
     ['with roomId instead of roomQrToken', { roomId: D569.id, itemCodes: ['MP-00123'] }],

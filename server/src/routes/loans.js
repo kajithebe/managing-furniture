@@ -38,8 +38,8 @@ loansRouter.get('/mine', requireAuth, async (req, res) => {
 const loanParams = z.object({ id: z.coerce.number().int().positive() });
 
 // S8 + S9: the scanned door QR of the home room and the item codes (one or more).
-// The room must be scanned (decided 30 Nov 2026): roomQrToken is required, and .strict()
-// refuses any other key, so the old roomId ("Type the room instead") gives VALIDATION_ERROR.
+// The room must be scanned: roomQrToken is required, and .strict() refuses any other key,
+// so the old roomId ("Type the room instead") gives VALIDATION_ERROR.
 const returnBody = z
   .object({
     roomQrToken: z.string().trim().min(1).max(64),

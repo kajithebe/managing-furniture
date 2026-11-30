@@ -28,7 +28,7 @@ function wrongRoomText(roomName, names) {
 }
 
 // S8 · Return step 1: scan the QR sticker next to the door of the home room.
-// The room must be scanned (decided 30 Nov 2026, MF-38): there is no "Type the room instead".
+// The room must be scanned: there is no "Type the room instead".
 // A student who cannot scan asks a moderator, who uses Mark returned.
 // onRoom(room, roomRef) is called with the checked room { id, name } and { roomQrToken };
 // the page sends roomRef with every return call (step 2).

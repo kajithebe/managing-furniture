@@ -11,7 +11,8 @@ import Toggle from '../../components/ui/Toggle.jsx';
 // With `entry`, the same pop-up edits that entry (P7 Edit category / brand / colour, from
 // Settings › Categories): the fields start with its values, the button is "Save changes", and
 // a line says that a new short code is used only for new items. Settings › Locations (MF-30)
-// uses it the same way to rename a campus, building or room.
+// uses it the same way for P7 Edit campus / building / room (Rename). The P7 building and room
+// designs also show the short-code line; it is left out there, because they have no short code.
 const ENTRY_KINDS = {
   category: {
     title: 'Add new category',
@@ -28,19 +29,19 @@ const ENTRY_KINDS = {
   },
   campus: {
     title: 'Add new campus',
-    editTitle: 'Rename campus',
+    editTitle: 'Edit campus',
     button: 'Add campus',
     hasCode: true,
   },
   building: {
     title: 'Add new building',
-    editTitle: 'Rename building',
+    editTitle: 'Edit building',
     button: 'Add building',
     nameLabel: 'Building name',
   },
   room: {
     title: 'Add new room',
-    editTitle: 'Rename room',
+    editTitle: 'Edit room',
     button: 'Add room',
     nameLabel: 'Room name',
   },

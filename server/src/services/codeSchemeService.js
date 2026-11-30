@@ -77,8 +77,9 @@ async function exampleParts() {
 }
 
 // The longest short code in each list today (archived entries included, because their
-// codes can still be in use): { campus, category, brand, colour }.
-async function shortCodeLengths() {
+// codes can still be in use): { campus, category, brand, colour }. Also used by the list
+// edit in Settings › Categories (listService.js).
+export async function shortCodeLengths() {
   const select = { code: true };
   const [campuses, categories, brands, colours] = await Promise.all([
     prisma.campus.findMany({ select }),

@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { prisma } from '../db.js';
 import { AppError } from '../middleware/error.js';
 import { lastChange, logChange } from './auditService.js';
+import { shortCodeLengths } from './codeSchemeService.js';
+import { CODE_MAX_LENGTH, longestCodeLength } from './codeService.js';
 import { SHORT_CODE_PATTERN, suggest } from './shortCodeService.js';
 
 export const LIST_NAMES = ['category', 'brand', 'colour', 'campus'];
@@ -162,9 +164,35 @@ function inUse(name, count) {
   return new AppError(409, 'ENTRY_IN_USE', `${name} is used by ${items}, so it can't be archived`);
 }
 
+// A longer short code makes the asset codes of new items longer, and codes can be at most 30
+// characters (02 › Asset codes). So a longer code is refused when the saved code format could
+// then make a code over 30 characters: the same check as Settings › Asset codes, for one list.
+// A code that gets shorter or keeps its length is never refused.
+async function checkCodeLength(list, oldCode, newCode) {
+  if (newCode.length <= oldCode.length) {
+    return;
+  }
+  const [setting, lengths] = await Promise.all([
+    prisma.setting.findUnique({ where: { id: 1 }, select: { codeScheme: true } }),
+    shortCodeLengths(),
+  ]);
+  if (!setting) {
+    return;
+  }
+  lengths[list] = Math.max(lengths[list], newCode.length);
+  if (longestCodeLength(setting.codeScheme, lengths) > CODE_MAX_LENGTH) {
+    throw new AppError(
+      400,
+      'CODE_TOO_LONG',
+      `With ${newCode}, new asset codes could be longer than ${CODE_MAX_LENGTH} characters. Use a shorter short code.`,
+    );
+  }
+}
+
 // PATCH /api/admin/categories/:id · /brands/:id · /colours/:id → the row as in GET /admin/lists.
 // `changes` is already validated: { name?, code?, autoApprove? } or { archived } on its own.
 // - A new short code is used only for new items: asset codes never change (01 › Core rules).
+//   A longer code that could make new codes over 30 characters → 400 CODE_TOO_LONG.
 // - A new auto-approve value is used for new requests; items already waiting stay waiting.
 // - Archive only while no item uses the entry (Disposed items count too); restore any time.
 // Only the values that really change are saved, with one AuditLog row ("update", "archive"
@@ -189,6 +217,9 @@ export async function updateEntry(list, id, changes, actorId) {
   const duplicate = await findDuplicate(list, data.name, data.code, id);
   if (duplicate) {
     throw duplicate;
+  }
+  if (data.code) {
+    await checkCodeLength(list, current.code, data.code);
   }
 
   let action = 'update';

@@ -8,6 +8,7 @@ vi.mock('../src/db.js', () => {
   const list = () => ({
     findUnique: vi.fn(),
     findFirst: vi.fn(),
+    findMany: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
   });
@@ -19,6 +20,7 @@ vi.mock('../src/db.js', () => {
   return {
     prisma: {
       user: { findUnique: vi.fn() },
+      setting: { findUnique: vi.fn() },
       category,
       brand,
       colour,
@@ -35,6 +37,27 @@ const { createApp } = await import('../src/app.js');
 const { startSession } = await import('../src/services/sessionService.js');
 
 const ORIGIN = 'http://localhost:5173';
+
+// MP-00001: no short codes in it, so any short code fits.
+const DEFAULT_SCHEME = {
+  segments: [{ type: 'text', value: 'MP' }, { type: 'number' }],
+  separator: '-',
+  numberLength: 5,
+};
+
+// METROPOLIA-CHR-ISK-GRY-000001: 10 + category + 3 + 3 + 6 + 4 separators = 26 + category.
+// With 3-letter category codes that is 29; a 5-letter category code would make 31.
+const LONG_SCHEME = {
+  segments: [
+    { type: 'text', value: 'METROPOLIA' },
+    { type: 'category' },
+    { type: 'brand' },
+    { type: 'colour' },
+    { type: 'number' },
+  ],
+  separator: '-',
+  numberLength: 6,
+};
 
 function sessionCookie(userId) {
   const res = {
@@ -83,6 +106,10 @@ function fakeList(model, rows) {
     );
     return Promise.resolve(row ? view(row) : null);
   });
+  // The short codes of the list, for the 30-character check of the code format.
+  model.findMany.mockImplementation(() =>
+    Promise.resolve([...byId.values()].map((entry) => ({ code: entry.code }))),
+  );
   model.update.mockImplementation(({ where, data }) => {
     Object.assign(byId.get(where.id), data);
     return Promise.resolve();
@@ -107,6 +134,8 @@ beforeEach(() => {
   ]);
   fakeList(prisma.brand, [{ id: 1, name: 'Isku', code: 'ISK', archived: false, items: 214 }]);
   fakeList(prisma.colour, [{ id: 2, name: 'Grey', code: 'GRY', archived: false, items: 0 }]);
+  fakeList(prisma.campus, []);
+  prisma.setting.findUnique.mockResolvedValue({ codeScheme: DEFAULT_SCHEME });
 });
 
 describe('PATCH /api/admin/categories/:id', () => {
@@ -225,6 +254,32 @@ describe('PATCH /api/admin/categories/:id', () => {
     const res = await patch('categories/5', { code: 'C' });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('refuses a longer short code that could make new codes over 30 characters', async () => {
+    prisma.setting.findUnique.mockResolvedValue({ codeScheme: LONG_SCHEME });
+    const res = await patch('categories/5', { code: 'CABIN' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toEqual({
+      code: 'CODE_TOO_LONG',
+      message:
+        'With CABIN, new asset codes could be longer than 30 characters. Use a shorter short code.',
+    });
+    expect(prisma.category.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a longer short code while new codes stay within 30 characters', async () => {
+    prisma.setting.findUnique.mockResolvedValue({ codeScheme: LONG_SCHEME });
+    const res = await patch('categories/5', { code: 'CABI' });
+    expect(res.status).toBe(200);
+    expect(res.body.code).toBe('CABI');
+  });
+
+  it('never checks the length when a short code gets shorter', async () => {
+    prisma.setting.findUnique.mockResolvedValue({ codeScheme: LONG_SCHEME });
+    const res = await patch('categories/5', { code: 'CB' });
+    expect(res.status).toBe(200);
+    expect(prisma.setting.findUnique).not.toHaveBeenCalled();
   });
 
   it('gives 404 for an unknown category', async () => {

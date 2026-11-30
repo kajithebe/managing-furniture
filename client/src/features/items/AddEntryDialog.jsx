@@ -96,7 +96,7 @@ export default function AddEntryDialog({ kind, parent, entry, submit, onAdded, o
       setSaving(false);
       if (error.code === 'DUPLICATE_NAME') {
         setServerError({ field: 'name', message: error.message, existing: error.details.existing });
-      } else if (error.code === 'DUPLICATE_CODE') {
+      } else if (error.code === 'DUPLICATE_CODE' || error.code === 'CODE_TOO_LONG') {
         setServerError({ field: 'code', message: error.message });
       } else {
         setServerError({ field: 'form', message: "Couldn't save. Try again." });

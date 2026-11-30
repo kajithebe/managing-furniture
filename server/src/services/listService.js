@@ -118,7 +118,7 @@ export async function createEntry(list, { name, code, ...extra }, actorId) {
   }
 }
 
-// ---------- Settings → Categories tab (A1, admin only) ----------
+// ---------- Settings → Categories and Locations tabs (A1, admin only) ----------
 
 // "Items using it": every item of the entry, Disposed included, because an entry can only be
 // archived when no item uses it.
@@ -126,6 +126,34 @@ const itemCount = { _count: { select: { items: true } } };
 
 function withItemCount({ _count, ...entry }) {
   return { ...entry, itemCount: _count.items };
+}
+
+// What keeps an entry from being archived. Categories, brands and colours: their items.
+// A campus has no items of its own: it can be archived once all its buildings are archived
+// (MF-30, needs team agreement).
+const usage = {
+  category: { count: itemCount, unused: { items: { none: {} } } },
+  brand: { count: itemCount, unused: { items: { none: {} } } },
+  colour: { count: itemCount, unused: { items: { none: {} } } },
+  campus: {
+    count: { _count: { select: { buildings: { where: { archived: false } } } } },
+    unused: { buildings: { none: { archived: false } } },
+  },
+};
+
+// How many things use the entry, read from the _count of `usage[list].count`.
+function usedBy(list, { _count }) {
+  return list === 'campus' ? _count.buildings : _count.items;
+}
+
+// The row as the Settings tabs show it: categories, brands and colours with itemCount,
+// a campus with buildingCount (buildings that are not archived).
+function withUsage(list, row) {
+  if (list !== 'campus') {
+    return withItemCount(row);
+  }
+  const { _count, ...entry } = row;
+  return { ...entry, buildingCount: _count.buildings };
 }
 
 // GET /api/admin/lists → { categories, brands, colours, lastChanged }
@@ -159,7 +187,16 @@ export async function getAdminLists() {
 }
 
 // "Chair is used by 214 items, so it can't be archived" (no screen: A1 disables Archive then).
-function inUse(name, count) {
+// A campus: "Karaportti has 2 buildings, so it can't be archived. Archive its buildings first."
+function inUse(list, name, count) {
+  if (list === 'campus') {
+    const buildings = count === 1 ? '1 building' : `${count} buildings`;
+    return new AppError(
+      409,
+      'ENTRY_IN_USE',
+      `${name} has ${buildings}, so it can't be archived. Archive its buildings first.`,
+    );
+  }
   const items = count === 1 ? '1 item' : `${count} items`;
   return new AppError(409, 'ENTRY_IN_USE', `${name} is used by ${items}, so it can't be archived`);
 }
@@ -189,16 +226,18 @@ async function checkCodeLength(list, oldCode, newCode) {
   }
 }
 
-// PATCH /api/admin/categories/:id · /brands/:id · /colours/:id → the row as in GET /admin/lists.
+// PATCH /api/admin/categories/:id · /brands/:id · /colours/:id · /campuses/:id
+// → the row as the Settings tab shows it (itemCount, or buildingCount for a campus).
 // `changes` is already validated: { name?, code?, autoApprove? } or { archived } on its own.
 // - A new short code is used only for new items: asset codes never change (01 › Core rules).
 //   A longer code that could make new codes over 30 characters → 400 CODE_TOO_LONG.
 // - A new auto-approve value is used for new requests; items already waiting stay waiting.
-// - Archive only while no item uses the entry (Disposed items count too); restore any time.
+// - Archive only while nothing uses the entry (see `usage`; Disposed items count too);
+//   restore any time.
 // Only the values that really change are saved, with one AuditLog row ("update", "archive"
 // or "restore") that has the old and new values. No change → nothing is written.
 export async function updateEntry(list, id, changes, actorId) {
-  const select = { ...fields[list], archived: true, ...itemCount };
+  const select = { ...fields[list], archived: true, ...usage[list].count };
   const current = await models[list].findUnique({ where: { id }, select });
   if (!current) {
     throw new AppError(404, 'NOT_FOUND', 'Not found.');
@@ -208,10 +247,10 @@ export async function updateEntry(list, id, changes, actorId) {
     Object.entries(changes).filter(([key, value]) => value !== current[key]),
   );
   if (Object.keys(data).length === 0) {
-    return withItemCount(current);
+    return withUsage(list, current);
   }
-  if (data.archived && current._count.items > 0) {
-    throw inUse(current.name, current._count.items);
+  if (data.archived && usedBy(list, current) > 0) {
+    throw inUse(list, current.name, usedBy(list, current));
   }
 
   const duplicate = await findDuplicate(list, data.name, data.code, id);
@@ -231,12 +270,15 @@ export async function updateEntry(list, id, changes, actorId) {
   try {
     return await prisma.$transaction(async (tx) => {
       if (data.archived) {
-        // The "no items" rule is part of the update itself, so an item added a moment ago
-        // still blocks the archive.
-        const { count } = await tx[list].updateMany({ where: { id, items: { none: {} } }, data });
+        // The "unused" rule is part of the update itself, so an item or building added a
+        // moment ago still blocks the archive.
+        const { count } = await tx[list].updateMany({
+          where: { id, ...usage[list].unused },
+          data,
+        });
         if (count === 0) {
           const again = await tx[list].findUnique({ where: { id }, select });
-          throw inUse(again.name, again._count.items);
+          throw inUse(list, again.name, usedBy(list, again));
         }
       } else {
         await tx[list].update({ where: { id }, data });
@@ -249,7 +291,7 @@ export async function updateEntry(list, id, changes, actorId) {
         before,
         after: data,
       });
-      return withItemCount(await tx[list].findUnique({ where: { id }, select }));
+      return withUsage(list, await tx[list].findUnique({ where: { id }, select }));
     });
   } catch (err) {
     // Someone saved the same name or code at the same moment: give the pop-up message.

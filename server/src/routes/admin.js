@@ -193,3 +193,15 @@ adminRouter.patch('/colours/:id', async (req, res) => {
   const changes = brandOrColourChanges.parse(req.body ?? {});
   res.json(await updateEntry('colour', id, changes, req.user.id));
 });
+
+// Settings → Locations (A1, MF-30): rename, short code and archive a campus.
+// Same body as brands and colours. A campus can be archived only when all its buildings are
+// archived (409 ENTRY_IN_USE). A new short code is used only for the codes of new items.
+const campusChanges = entryChanges(entryFields);
+
+// PATCH /api/admin/campuses/:id → { id, name, code, archived, buildingCount }
+adminRouter.patch('/campuses/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = campusChanges.parse(req.body ?? {});
+  res.json(await updateEntry('campus', id, changes, req.user.id));
+});

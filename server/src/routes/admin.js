@@ -208,7 +208,7 @@ adminRouter.get('/locations', async (req, res) => {
 
 // Settings → Locations (A1, MF-30): rename, short code and archive a campus.
 // Same body as brands and colours. A campus can be archived only when all its buildings are
-// archived (409 ENTRY_IN_USE). A new short code is used only for the codes of new items.
+// archived (409 LOCATION_IN_USE). A new short code is used only for the codes of new items.
 const campusChanges = entryChanges(entryFields);
 
 // PATCH /api/admin/campuses/:id → { id, name, code, archived, buildingCount }
@@ -220,8 +220,8 @@ adminRouter.patch('/campuses/:id', async (req, res) => {
 
 // Buildings and rooms have a name but no short code. Rename, or archive / restore on its own.
 // A building can be archived only when all its rooms are archived, a room only when no item
-// has it as home or current room (409 ENTRY_IN_USE). Restoring under an archived campus or
-// building → 409 PARENT_ARCHIVED.
+// has it as home or current room and no open loan goes to it (409 LOCATION_IN_USE).
+// Restoring under an archived campus or building → 409 PARENT_ARCHIVED.
 const locationChanges = entryChanges({
   name: nameSchema.optional(),
   archived: z.boolean().optional(),
@@ -251,7 +251,7 @@ const bulkRoomsBody = z.object({
     .max(200, 'At most 200 rooms at a time'),
 });
 
-// POST /api/admin/rooms/bulk → 201 { created: [{ id, name, buildingId }], skipped: [names] }
+// POST /api/admin/rooms/bulk → 201 { created: [{ id, name, buildingId }], skipped: [{ name, archived }] }
 adminRouter.post('/rooms/bulk', async (req, res) => {
   const body = bulkRoomsBody.parse(req.body ?? {});
   res.status(201).json(await bulkAddRooms(body, req.user.id));

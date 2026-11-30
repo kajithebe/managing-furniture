@@ -1,5 +1,6 @@
 // GET /api/admin/locations (MF-30, A1 Locations tab): campuses → buildings → rooms, archived
-// ones included, with itemCount per room and lastChanged. Admins only. The database is mocked.
+// ones included, with itemCount and openLoanCount per room and lastChanged. Admins only.
+// The database is mocked.
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +9,7 @@ vi.mock('../src/db.js', () => ({
     user: { findUnique: vi.fn() },
     campus: { findMany: vi.fn() },
     item: { groupBy: vi.fn() },
+    loan: { groupBy: vi.fn() },
     auditLog: { findFirst: vi.fn() },
   },
 }));
@@ -69,6 +71,8 @@ beforeEach(() => {
     { homeRoomId: 1, currentRoomId: 1, _count: { _all: 10 } }, // 10 items at home in D569
     { homeRoomId: 1, currentRoomId: 2, _count: { _all: 2 } }, // 2 items of D569 now in D751
   ]);
+  // One open loan (a waiting request) goes to D751.
+  prisma.loan.groupBy.mockResolvedValue([{ toRoomId: 2, _count: { _all: 1 } }]);
   prisma.auditLog.findFirst.mockResolvedValue({
     createdAt: new Date('2026-11-05T10:00:00Z'),
     actorId: 1,
@@ -101,9 +105,9 @@ describe('GET /api/admin/locations', () => {
               name: 'D',
               archived: false,
               rooms: [
-                { id: 1, name: 'D569', archived: false, itemCount: 12 },
-                { id: 2, name: 'D751', archived: false, itemCount: 2 },
-                { id: 3, name: 'D512', archived: true, itemCount: 0 },
+                { id: 1, name: 'D569', archived: false, itemCount: 12, openLoanCount: 0 },
+                { id: 2, name: 'D751', archived: false, itemCount: 2, openLoanCount: 1 },
+                { id: 3, name: 'D512', archived: true, itemCount: 0, openLoanCount: 0 },
               ],
             },
           ],
@@ -111,6 +115,7 @@ describe('GET /api/admin/locations', () => {
       ],
       lastChanged: { at: '2026-11-05T10:00:00.000Z', by: SEBASTIAN },
     });
+    expect(prisma.loan.groupBy.mock.calls[0][0].where).toEqual({ status: 'OPEN' });
     expect(prisma.auditLog.findFirst.mock.calls[0][0].where).toEqual({
       entity: { in: ['Campus', 'Building', 'Room'] },
     });

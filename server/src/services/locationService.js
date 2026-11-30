@@ -126,11 +126,13 @@ export async function createRoom({ buildingId, name }, actorId) {
 }
 
 // ---------- Settings › Locations (A1, MF-30, admin only) ----------
-// Archive rules (MF-30, needs team agreement): a building only when all its rooms are archived,
-// a room only when no item has it as home room or current room (an item on loan has the loan's
-// room as current room, so that is covered too). Archived rooms keep their qrToken, so old
-// door labels still work and they can still be printed (02 › Labels). Restore any time, but
-// not under an archived parent: restore the campus or building first.
+// Archive rules (MF-30, agreed with Kaji 30 Nov 2026, to be confirmed at the daily): a building
+// only when all its rooms are archived; a room only when no item has it as home room or current
+// room AND it is not the target room of an open loan (a waiting item still has its old current
+// room, and approving it later would move it into the archived room). Refused → 409
+// LOCATION_IN_USE. Archived rooms keep their qrToken, so old door labels still work and they can
+// still be printed (02 › Labels). Restore any time, but not under an archived parent (409
+// PARENT_ARCHIVED): restore the campus or building first.
 
 const activeRooms = { rooms: { where: { archived: false } } };
 
@@ -181,6 +183,27 @@ function plural(count, word) {
   return count === 1 ? `1 ${word}` : `${count} ${word}s`;
 }
 
+function locationInUse(message) {
+  return new AppError(409, 'LOCATION_IN_USE', message);
+}
+
+// Open loans that go to the room (Loan.toRoomId), waiting items included.
+function openLoanCount(roomId, db = prisma) {
+  return db.loan.count({ where: { toRoomId: roomId, status: 'OPEN' } });
+}
+
+// "D569 is still used by 12 items." or "D569 is still the room of 1 open loan."
+async function checkRoomUnused(room, db = prisma) {
+  const items = await roomItemCount(room.id, db);
+  if (items > 0) {
+    throw locationInUse(`${room.name} is still used by ${plural(items, 'item')}.`);
+  }
+  const loans = await openLoanCount(room.id, db);
+  if (loans > 0) {
+    throw locationInUse(`${room.name} is still the room of ${plural(loans, 'open loan')}.`);
+  }
+}
+
 function parentArchived(name) {
   return new AppError(409, 'PARENT_ARCHIVED', `${name} is archived. Restore it first.`);
 }
@@ -216,10 +239,8 @@ export async function updateBuilding(id, changes, actorId) {
     return buildingRow(current);
   }
   const inUse = () =>
-    new AppError(
-      409,
-      'ENTRY_IN_USE',
-      `Building ${current.name} has ${plural(current._count.rooms, 'room')}, so it can't be archived. Archive its rooms first.`,
+    locationInUse(
+      `Building ${current.name} still has ${plural(current._count.rooms, 'room')}. Archive its rooms first.`,
     );
   if (data.archived && current._count.rooms > 0) {
     throw inUse();
@@ -289,17 +310,8 @@ export async function updateRoom(id, changes, actorId) {
   if (Object.keys(data).length === 0) {
     return roomRow(current);
   }
-  const inUse = (count) =>
-    new AppError(
-      409,
-      'ENTRY_IN_USE',
-      `${current.name} is used by ${plural(count, 'item')}, so it can't be archived`,
-    );
   if (data.archived) {
-    const count = await roomItemCount(id);
-    if (count > 0) {
-      throw inUse(count);
-    }
+    await checkRoomUnused(current);
   }
   if (data.archived === false && current.building.archived) {
     throw parentArchived(`Building ${current.building.name}`);
@@ -320,13 +332,15 @@ export async function updateRoom(id, changes, actorId) {
   try {
     return await prisma.$transaction(async (tx) => {
       if (data.archived) {
-        // The rule is part of the update, so an item added a moment ago still blocks it.
+        // Checked again inside the transaction; the item rule is also part of the update, so an
+        // item added a moment ago still blocks it.
+        await checkRoomUnused(current, tx);
         const { count } = await tx.room.updateMany({
           where: { id, homeItems: { none: {} }, currentItems: { none: {} } },
           data,
         });
         if (count === 0) {
-          throw inUse(await roomItemCount(id, tx));
+          await checkRoomUnused(current, tx);
         }
       } else {
         await tx.room.update({ where: { id }, data });
@@ -347,9 +361,11 @@ export async function updateRoom(id, changes, actorId) {
 // POST /api/admin/rooms/bulk (A1 "Bulk add rooms"): `names` is already validated (1–200 names).
 // - Names that appear twice in the list (ignoring case) are added once.
 // - Names that already exist in the building, archived rooms included, are skipped, not an
-//   error, so a list can be pasted again (MF-30, needs team agreement).
+//   error, so a list can be pasted again. `archived` tells the page to say "archived – restore
+//   it instead" (MF-30, agreed with Kaji 30 Nov 2026).
 // - Every new room gets its own random qrToken; one AuditLog row per room, as for "+ Add new".
-// All rooms are saved in one transaction. → { created: [{ id, name, buildingId }], skipped }
+// All rooms are saved in one transaction.
+// → { created: [{ id, name, buildingId }], skipped: [{ name, archived }] }
 export async function bulkAddRooms({ buildingId, names }, actorId) {
   await checkParent(prisma.building, buildingId, 'Building');
 
@@ -363,8 +379,11 @@ export async function bulkAddRooms({ buildingId, names }, actorId) {
     }
   }
 
-  const existing = await prisma.room.findMany({ where: { buildingId }, select: { name: true } });
-  const existingByKey = new Map(existing.map((room) => [room.name.toLowerCase(), room.name]));
+  const existing = await prisma.room.findMany({
+    where: { buildingId },
+    select: { name: true, archived: true },
+  });
+  const existingByKey = new Map(existing.map((room) => [room.name.toLowerCase(), room]));
   const skipped = unique
     .filter((name) => existingByKey.has(name.toLowerCase()))
     .map((name) => existingByKey.get(name.toLowerCase()));
@@ -406,12 +425,13 @@ export async function bulkAddRooms({ buildingId, names }, actorId) {
 
 // GET /api/admin/locations (A1 Locations tab; MF-30, needs team agreement: not in 02 yet).
 // All campuses → buildings → rooms, archived ones included (GET /lookups hides them), by name.
-// Each room has itemCount: items with it as home or current room (one item counts once), so the
-// tab can disable Archive. lastChanged: the newest AuditLog change to a campus, building or room,
+// Each room has itemCount: items with it as home or current room (one item counts once), and
+// openLoanCount: open loans that go to it, so the tab can disable Archive (the same checks as
+// the archive rule). lastChanged: the newest AuditLog change to a campus, building or room,
 // also one made with "+ Add new" on the Add item form. Never the qrToken (02 › Security).
 export async function getLocations() {
   const byName = { name: 'asc' };
-  const [campuses, pairs, lastChanged] = await Promise.all([
+  const [campuses, pairs, loansByRoom, lastChanged] = await Promise.all([
     prisma.campus.findMany({
       orderBy: byName,
       select: {
@@ -433,6 +453,7 @@ export async function getLocations() {
     // One row per (home room, current room) pair with its number of items: one query for all
     // rooms. An item away from home counts for both rooms, an item at home counts once.
     prisma.item.groupBy({ by: ['homeRoomId', 'currentRoomId'], _count: { _all: true } }),
+    prisma.loan.groupBy({ by: ['toRoomId'], where: { status: 'OPEN' }, _count: { _all: true } }),
     lastChange({ entity: { in: ['Campus', 'Building', 'Room'] } }),
   ]);
 
@@ -445,6 +466,8 @@ export async function getLocations() {
     }
   }
 
+  const loanCounts = new Map(loansByRoom.map((row) => [row.toRoomId, row._count._all]));
+
   return {
     campuses: campuses.map((campus) => ({
       ...campus,
@@ -453,6 +476,7 @@ export async function getLocations() {
         rooms: building.rooms.map((room) => ({
           ...room,
           itemCount: itemCounts.get(room.id) ?? 0,
+          openLoanCount: loanCounts.get(room.id) ?? 0,
         })),
       })),
     })),

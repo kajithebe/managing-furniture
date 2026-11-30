@@ -1,5 +1,6 @@
 // POST /api/admin/rooms/bulk (MF-30, A1 "Bulk add rooms"): many rooms in one building at once.
-// Duplicates in the list are added once, names that already exist are skipped, every room gets
+// Duplicates in the list are added once, names that already exist are skipped (with `archived`
+// for an archived room, so the page can say "restore it instead"), every room gets
 // its own qrToken and AuditLog row. Admins only. The database is mocked.
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,7 +63,10 @@ beforeEach(() => {
     ),
   );
   // Building D already has D569 and the archived D512.
-  prisma.room.findMany.mockResolvedValue([{ name: 'D569' }, { name: 'D512' }]);
+  prisma.room.findMany.mockResolvedValue([
+    { name: 'D569', archived: false },
+    { name: 'D512', archived: true },
+  ]);
   let nextId = 10;
   prisma.room.create.mockImplementation(({ data }) =>
     Promise.resolve({ id: nextId++, name: data.name, buildingId: data.buildingId }),
@@ -116,7 +120,10 @@ describe('POST /api/admin/rooms/bulk', () => {
     const res = await post({ buildingId: 1, names: ['d569', 'D570', 'd512'] });
     expect(res.status).toBe(201);
     expect(res.body.created.map((room) => room.name)).toEqual(['D570']);
-    expect(res.body.skipped).toEqual(['D569', 'D512']);
+    expect(res.body.skipped).toEqual([
+      { name: 'D569', archived: false },
+      { name: 'D512', archived: true },
+    ]);
   });
 
   it('adds a name that appears twice in the list once', async () => {

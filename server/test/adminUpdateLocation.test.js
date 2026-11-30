@@ -1,6 +1,7 @@
 // PATCH /api/admin/buildings/:id · /rooms/:id (MF-30, Settings › Locations): rename, archive
 // (building: only when all its rooms are archived; room: only when no item has it as home or
-// current room) and restore (not under an archived parent), each with one AuditLog row.
+// current room and no open loan goes to it; else 409 LOCATION_IN_USE) and restore (not under an
+// archived parent), each with one AuditLog row.
 // Admins only. The database is mocked, so these tests run anywhere, including CI.
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,7 @@ vi.mock('../src/db.js', () => {
   const building = model();
   const room = model();
   const item = { count: vi.fn() };
+  const loan = { count: vi.fn() };
   const auditLog = { create: vi.fn() };
   return {
     prisma: {
@@ -22,9 +24,10 @@ vi.mock('../src/db.js', () => {
       building,
       room,
       item,
+      loan,
       auditLog,
       // The service's transaction callback gets the same mocks as tx.
-      $transaction: vi.fn((callback) => callback({ building, room, item, auditLog })),
+      $transaction: vi.fn((callback) => callback({ building, room, item, loan, auditLog })),
     },
   };
 });
@@ -102,7 +105,8 @@ function fakeBuildings(rows) {
   });
 }
 
-// In-memory rooms: `items` is the number of items with the room as home or current room.
+// In-memory rooms: `items` is the number of items with the room as home or current room,
+// `loans` the number of open loans that go to it.
 function fakeRooms(rows) {
   const byId = new Map(rows.map((row) => [row.id, { ...row }]));
   prisma.room.findUnique.mockImplementation(({ where }) => {
@@ -128,6 +132,9 @@ function fakeRooms(rows) {
   prisma.item.count.mockImplementation(({ where }) =>
     Promise.resolve(byId.get(where.OR[0].homeRoomId)?.items ?? 0),
   );
+  prisma.loan.count.mockImplementation(({ where }) =>
+    Promise.resolve(where.status === 'OPEN' ? (byId.get(where.toRoomId)?.loans ?? 0) : 0),
+  );
 }
 
 const KARAPORTTI = { name: 'Karaportti', archived: false };
@@ -149,6 +156,16 @@ beforeEach(() => {
     { id: 3, name: 'D575', buildingId: 1, archived: false, building: BUILDING_D, items: 0 },
     { id: 4, name: 'D512', buildingId: 1, archived: true, building: BUILDING_D, items: 0 },
     { id: 5, name: 'X101', buildingId: 9, archived: true, building: OLD_BUILDING, items: 0 },
+    // A waiting request to D580: no item is in the room yet, but approving would move it there.
+    {
+      id: 6,
+      name: 'D580',
+      buildingId: 1,
+      archived: false,
+      building: BUILDING_D,
+      items: 0,
+      loans: 1,
+    },
   ]);
 });
 
@@ -216,12 +233,12 @@ describe('PATCH /api/admin/buildings/:id', () => {
     });
   });
 
-  it('refuses to archive a building with rooms (ENTRY_IN_USE)', async () => {
+  it('refuses to archive a building with rooms (LOCATION_IN_USE)', async () => {
     const res = await patch('buildings/1', { archived: true });
     expect(res.status).toBe(409);
     expect(res.body.error).toEqual({
-      code: 'ENTRY_IN_USE',
-      message: "Building D has 4 rooms, so it can't be archived. Archive its rooms first.",
+      code: 'LOCATION_IN_USE',
+      message: 'Building D still has 4 rooms. Archive its rooms first.',
     });
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
@@ -316,12 +333,12 @@ describe('PATCH /api/admin/rooms/:id', () => {
     expect(prisma.auditLog.create.mock.calls[0][0].data.action).toBe('archive');
   });
 
-  it('refuses to archive a room that items use (ENTRY_IN_USE)', async () => {
+  it('refuses to archive a room that items use (LOCATION_IN_USE)', async () => {
     const res = await patch('rooms/1', { archived: true });
     expect(res.status).toBe(409);
     expect(res.body.error).toEqual({
-      code: 'ENTRY_IN_USE',
-      message: "D569 is used by 12 items, so it can't be archived",
+      code: 'LOCATION_IN_USE',
+      message: 'D569 is still used by 12 items.',
     });
     expect(prisma.room.updateMany).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
@@ -330,7 +347,19 @@ describe('PATCH /api/admin/rooms/:id', () => {
   it('uses the singular for one item', async () => {
     const res = await patch('rooms/2', { archived: true });
     expect(res.status).toBe(409);
-    expect(res.body.error.message).toBe("D751 is used by 1 item, so it can't be archived");
+    expect(res.body.error.message).toBe('D751 is still used by 1 item.');
+  });
+
+  it('refuses to archive the target room of an open loan (LOCATION_IN_USE)', async () => {
+    const res = await patch('rooms/6', { archived: true });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toEqual({
+      code: 'LOCATION_IN_USE',
+      message: 'D580 is still the room of 1 open loan.',
+    });
+    expect(prisma.loan.count).toHaveBeenCalledWith({ where: { toRoomId: 6, status: 'OPEN' } });
+    expect(prisma.room.updateMany).not.toHaveBeenCalled();
+    expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('restores an archived room', async () => {

@@ -225,12 +225,12 @@ describe('PATCH /api/admin/campuses/:id', () => {
     });
   });
 
-  it('refuses to archive a campus with buildings (ENTRY_IN_USE)', async () => {
+  it('refuses to archive a campus with buildings (LOCATION_IN_USE)', async () => {
     const res = await patch('campuses/1', { archived: true });
     expect(res.status).toBe(409);
     expect(res.body.error).toEqual({
-      code: 'ENTRY_IN_USE',
-      message: "Karaportti has 2 buildings, so it can't be archived. Archive its buildings first.",
+      code: 'LOCATION_IN_USE',
+      message: 'Karaportti still has 2 buildings. Archive its buildings first.',
     });
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
   });
@@ -240,7 +240,7 @@ describe('PATCH /api/admin/campuses/:id', () => {
     const res = await patch('campuses/1', { archived: true });
     expect(res.status).toBe(409);
     expect(res.body.error.message).toBe(
-      "Karaportti has 1 building, so it can't be archived. Archive its buildings first.",
+      'Karaportti still has 1 building. Archive its buildings first.',
     );
   });
 

@@ -187,14 +187,15 @@ export async function getAdminLists() {
 }
 
 // "Chair is used by 214 items, so it can't be archived" (no screen: A1 disables Archive then).
-// A campus: "Karaportti has 2 buildings, so it can't be archived. Archive its buildings first."
+// A campus (MF-30, like the other locations): 409 LOCATION_IN_USE
+// "Karaportti still has 2 buildings. Archive its buildings first."
 function inUse(list, name, count) {
   if (list === 'campus') {
     const buildings = count === 1 ? '1 building' : `${count} buildings`;
     return new AppError(
       409,
-      'ENTRY_IN_USE',
-      `${name} has ${buildings}, so it can't be archived. Archive its buildings first.`,
+      'LOCATION_IN_USE',
+      `${name} still has ${buildings}. Archive its buildings first.`,
     );
   }
   const items = count === 1 ? '1 item' : `${count} items`;

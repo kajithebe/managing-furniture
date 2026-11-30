@@ -4,6 +4,8 @@ import Button from '../../components/ui/Button.jsx';
 import LoadError from '../../components/ui/LoadError.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import AddEntryDialog from '../items/AddEntryDialog.jsx';
+import BulkAddRoomsDialog from './BulkAddRoomsDialog.jsx';
+import { bulkResultText } from './bulkRooms.js';
 import { lastChangedText } from './lastChanged.js';
 import LocationActions from './LocationActions.jsx';
 import LocationCard from './LocationCard.jsx';
@@ -17,8 +19,9 @@ import {
 // /admin/settings/locations – A1 Locations (MF-30): three cards side by side. Choosing a campus
 // shows its buildings, choosing a building shows its rooms; the first one is chosen at the start.
 // "+ Add campus / building / room" open the same P4–P6 pop-ups as "+ Add new" on the item form;
-// Rename opens the same pop-up with the entry's values. Archive is disabled while the entry is
-// in use (the reason shows on hover). Every action saves at once.
+// Rename opens the same pop-up with the entry's values (P7). Archive is disabled while the entry
+// is in use (the reason shows on hover). "Bulk add rooms" adds a pasted list of rooms to the
+// chosen building. Every action saves at once.
 // Built differently from the A1 design (agreed with Kaji 30 Nov 2026): archived entries are
 // shown greyed out with a Restore link, so an archive by mistake can be undone; and there is no
 // "Save changes" button, only "Last changed by …".
@@ -29,8 +32,11 @@ export default function LocationsTab() {
   const [result, setResult] = useState({ data: null, failed: false });
   const [campusId, setCampusId] = useState(null);
   const [buildingId, setBuildingId] = useState(null);
-  // The open pop-up: { kind, parent? } to add, { kind, parent?, entry } to rename; null if none.
+  // The open pop-up: { kind, parent? } to add, { kind, parent?, entry } to rename,
+  // { kind: 'bulk' } for Bulk add rooms; null if none.
   const [dialog, setDialog] = useState(null);
+  // What Bulk add rooms did, shown until the next action (too long for a toast).
+  const [bulkResult, setBulkResult] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -51,6 +57,7 @@ export default function LocationsTab() {
   // Archive (archived = true) or Restore (false), at once.
   async function setArchived(kind, entry, archived) {
     setError('');
+    setBulkResult('');
     try {
       await updateLocation(kind, entry.id, { archived });
       setToast(`${entry.name} ${archived ? 'archived' : 'restored'}`);
@@ -185,8 +192,28 @@ export default function LocationsTab() {
           emptyText={
             building ? `No rooms in building ${building.name} yet.` : 'Add a building first.'
           }
+          footer={
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                disabled={!building || building.archived}
+                onClick={() => {
+                  setBulkResult('');
+                  setDialog({ kind: 'bulk' });
+                }}
+              >
+                Bulk add rooms
+              </Button>
+            </div>
+          }
         />
       </div>
+
+      {bulkResult && (
+        <p role="status" className="mt-4 rounded-card bg-brand-tint px-4 py-3 text-sm text-ink">
+          i {bulkResult}
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="mt-4 rounded-card bg-danger-bg px-4 py-3 text-sm text-danger">
@@ -198,7 +225,19 @@ export default function LocationsTab() {
 
       <Toast className="mt-4" message={toast} onDismiss={() => setToast('')} />
 
-      {dialog && (
+      {dialog?.kind === 'bulk' && (
+        <BulkAddRoomsDialog
+          building={buildingParent}
+          onAdded={(bulk) => {
+            setDialog(null);
+            setBulkResult(bulkResultText(bulk));
+            reload();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+
+      {dialog && dialog.kind !== 'bulk' && (
         <AddEntryDialog
           kind={dialog.kind}
           parent={dialog.parent}

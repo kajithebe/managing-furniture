@@ -1,10 +1,12 @@
-// Bulk item import from a CSV file (MF-26). This file reads the file and checks every row with
-// the same rules as Add item (M6). Rows with errors are skipped and listed with Excel's row
-// number, so the moderator can fix them in the file and import those rows again.
+// Bulk item import from a CSV file (MF-26): reading the file and checking every row with the
+// same rules as Add item (M6). Rows with errors are skipped and listed with Excel's row number,
+// so the moderator can fix them in the file and import those rows again.
+// No database here (like loanRules.js), so the tests need no mocks; importService.js loads the
+// lists and saves the items.
 import { AppError } from '../middleware/error.js';
 import { parseCsv } from '../utils/csv.js';
 
-// The template's columns, in this order (GET /api/items/import/template).
+// The template's columns, in this order.
 export const IMPORT_COLUMNS = [
   'Category',
   'Name',

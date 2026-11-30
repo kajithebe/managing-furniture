@@ -58,3 +58,13 @@ export function correctItemLocation(code, body, options) {
 export function changeItemHome(code, body, options) {
   return api.patch(`/items/${encodeURIComponent(code)}/home`, body, options);
 }
+
+// CSV import (MF-26): POST /api/items/import { csv, dryRun }. "Check file" sends dryRun: true
+// (nothing is saved); "Import" sends dryRun: false. Both reply with the same report:
+// { rows, validRows, items, errors: [{ row, messages }], created: [codes] }.
+export function importItems(csv, dryRun, options) {
+  return api.post('/items/import', { csv, dryRun }, options);
+}
+
+// The template download link (a CSV file with the column headers).
+export const IMPORT_TEMPLATE_URL = '/api/items/import/template';

@@ -16,7 +16,6 @@ import ModItemPage from './pages/ModItemPage.jsx';
 import MyLoansPage from './pages/MyLoansPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import OverduePage from './pages/OverduePage.jsx';
-import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
 import RequestSentPage from './pages/RequestSentPage.jsx';
@@ -24,10 +23,7 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
 import RequestsPage from './pages/RequestsPage.jsx';
 import ReturnPage from './pages/ReturnPage.jsx';
-
-// Routes from 02-architecture-and-data-model.md › Frontend routes.
-// Each card replaces its placeholder with the real page.
-const placeholder = (title) => <PlaceholderPage title={title} />;
+import RoomPage from './pages/RoomPage.jsx';
 
 const STAFF = ['MODERATOR', 'ADMIN'];
 const ADMIN_ONLY = ['ADMIN'];
@@ -53,7 +49,7 @@ export const router = createBrowserRouter([
           { path: '/borrow/sent', element: <RequestSentPage /> },
           { path: '/loans', element: <MyLoansPage /> },
           { path: '/return/:loanId', element: <ReturnPage /> },
-          { path: '/r/:qrToken', element: placeholder('Room') },
+          { path: '/r/:qrToken', element: <RoomPage /> },
           { path: '/profile', element: <ProfilePage /> },
         ],
       },

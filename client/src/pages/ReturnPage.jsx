@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { getMyLoans } from '../api/loans.js';
 import Button from '../components/ui/Button.jsx';
 import LoadError from '../components/ui/LoadError.jsx';
@@ -9,6 +9,7 @@ import ReturnItemsStep from '../features/return/ReturnItemsStep.jsx';
 import ReturnRoomStep from '../features/return/ReturnRoomStep.jsx';
 import ReturnStep from '../features/return/ReturnStep.jsx';
 import {
+  belongsInRoom,
   returnedIds,
   returnedThisVisit,
   returnListItems,
@@ -16,13 +17,27 @@ import {
 
 const TITLE = 'Return items';
 
+// Router state from the S12 room page, or null when the page was opened another way.
+function roomFromState(state) {
+  const roomQrToken = state?.roomQrToken;
+  const room = state?.room;
+  if (typeof roomQrToken !== 'string' || !room?.id || !room?.name) return null;
+  return { roomQrToken, room: { id: room.id, name: room.name } };
+}
+
 // S8–S10 · Return items (MF-27), opened from "Return items" on My loans: /return/:loanId.
 // Students have no GET /loans/:id, so the loan is taken from GET /loans/mine (02 › Loan shape).
 // Another user's loan is never in that list, so it shows "nothing to return" like a closed one.
 // After each scan in step 2 the loan is replaced by the reply of POST /loans/:id/return.
+// Opened from the S12 room page ("Return items to this room"), the router state carries the
+// scanned door: { roomQrToken, room: { id, name } }. The page then starts on step 2, because the
+// door scan counts as the room scan of step 1. From My loans (no state) it starts on step 1.
 export default function ReturnPage() {
   const { loanId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  // The scanned door from S12, read once when the page opens.
+  const [fromRoom] = useState(() => roomFromState(location.state));
   // Counts "Try again" clicks; a new value (or another loan id) loads the loan again.
   const [attempt, setAttempt] = useState(0);
   const requestKey = `${loanId}#${attempt}`;
@@ -41,6 +56,17 @@ export default function ReturnPage() {
       .then(({ open, recent }) => {
         const loan = [...open, ...recent].find((entry) => String(entry.id) === loanId) ?? null;
         setResult({ key: requestKey, loan, failed: false });
+        // Start on step 2 only when the scanned room is still a home room of the items out.
+        if (fromRoom && loan && belongsInRoom(loan, fromRoom.room.id)) {
+          setChosen(
+            (previous) =>
+              previous ?? {
+                room: fromRoom.room,
+                roomRef: { roomQrToken: fromRoom.roomQrToken },
+                alreadyBackIds: returnedIds(loan.items),
+              },
+          );
+        }
       })
       .catch((error) => {
         if (error.name !== 'AbortError') {
@@ -48,7 +74,13 @@ export default function ReturnPage() {
         }
       });
     return () => controller.abort();
-  }, [requestKey, loanId]);
+  }, [requestKey, loanId, fromRoom]);
+
+  // The browser keeps router state after a reload. It is already read into fromRoom, so clear it:
+  // a reload then starts on step 1.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null });
+  }, [location.state, location.pathname, navigate]);
 
   const backToLoans = () => navigate('/loans');
 

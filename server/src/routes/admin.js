@@ -13,7 +13,12 @@ import {
   getLoanRules,
   updateLoanRules,
 } from '../services/settingsService.js';
-import { bulkAddRooms, updateBuilding, updateRoom } from '../services/locationService.js';
+import {
+  bulkAddRooms,
+  getLocations,
+  updateBuilding,
+  updateRoom,
+} from '../services/locationService.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();
@@ -193,6 +198,12 @@ adminRouter.patch('/colours/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
   const changes = brandOrColourChanges.parse(req.body ?? {});
   res.json(await updateEntry('colour', id, changes, req.user.id));
+});
+
+// A1 Locations tab: all campuses → buildings → rooms, archived ones included.
+// GET /api/admin/locations → { campuses: [{ …, buildings: [{ …, rooms }] }], lastChanged }
+adminRouter.get('/locations', async (req, res) => {
+  res.json(await getLocations());
 });
 
 // Settings → Locations (A1, MF-30): rename, short code and archive a campus.

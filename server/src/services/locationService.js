@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto';
 import { prisma } from '../db.js';
 import { AppError } from '../middleware/error.js';
-import { logChange } from './auditService.js';
+import { lastChange, logChange } from './auditService.js';
 
 // 02 › Security: room QR tokens are random (16 characters), never the room name.
 function newQrToken() {
@@ -402,4 +402,60 @@ export async function bulkAddRooms({ buildingId, names }, actorId) {
     }
     throw err;
   }
+}
+
+// GET /api/admin/locations (A1 Locations tab; MF-30, needs team agreement: not in 02 yet).
+// All campuses → buildings → rooms, archived ones included (GET /lookups hides them), by name.
+// Each room has itemCount: items with it as home or current room (one item counts once), so the
+// tab can disable Archive. lastChanged: the newest AuditLog change to a campus, building or room,
+// also one made with "+ Add new" on the Add item form. Never the qrToken (02 › Security).
+export async function getLocations() {
+  const byName = { name: 'asc' };
+  const [campuses, pairs, lastChanged] = await Promise.all([
+    prisma.campus.findMany({
+      orderBy: byName,
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        archived: true,
+        buildings: {
+          orderBy: byName,
+          select: {
+            id: true,
+            name: true,
+            archived: true,
+            rooms: { orderBy: byName, select: { id: true, name: true, archived: true } },
+          },
+        },
+      },
+    }),
+    // One row per (home room, current room) pair with its number of items: one query for all
+    // rooms. An item away from home counts for both rooms, an item at home counts once.
+    prisma.item.groupBy({ by: ['homeRoomId', 'currentRoomId'], _count: { _all: true } }),
+    lastChange({ entity: { in: ['Campus', 'Building', 'Room'] } }),
+  ]);
+
+  const itemCounts = new Map();
+  const add = (roomId, count) => itemCounts.set(roomId, (itemCounts.get(roomId) ?? 0) + count);
+  for (const { homeRoomId, currentRoomId, _count } of pairs) {
+    add(homeRoomId, _count._all);
+    if (currentRoomId !== homeRoomId) {
+      add(currentRoomId, _count._all);
+    }
+  }
+
+  return {
+    campuses: campuses.map((campus) => ({
+      ...campus,
+      buildings: campus.buildings.map((building) => ({
+        ...building,
+        rooms: building.rooms.map((room) => ({
+          ...room,
+          itemCount: itemCounts.get(room.id) ?? 0,
+        })),
+      })),
+    })),
+    lastChanged,
+  };
 }

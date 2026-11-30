@@ -1,12 +1,12 @@
-// Words for item history events (MF-32), shared by the Item history report and the item page
-// timeline (M7 History). The same words as the Item history CSV (server reportService.js).
+// Words for item history events in the Item history report (MF-32), the same words as its
+// CSV (server reportService.js): "Status changed", "Returned" …
 const EVENT_LABELS = {
   CREATED: 'Created',
   EDITED: 'Edited',
   BORROWED: 'Borrowed',
   APPROVED: 'Approved',
   DECLINED: 'Declined',
-  RETURNED: 'Returned (scanned)',
+  RETURNED: 'Returned',
   MARKED_RETURNED: 'Marked returned',
   OVERDUE: 'Not yet returned',
   STATUS_CHANGED: 'Status changed',
@@ -14,7 +14,7 @@ const EVENT_LABELS = {
   HOME_CHANGED: 'Home room changed',
 };
 
-// A condition as the item's status badge shows it (02 › Item status shown in the app).
+// A condition as the item's status badge shows it.
 const CONDITION_LABELS = {
   GOOD: 'Available',
   NEEDS_REPAIR: 'Needs repair',
@@ -23,16 +23,20 @@ const CONDITION_LABELS = {
   DISPOSED: 'Disposed',
 };
 
-// "Status changed to Needs repair" when the new condition is known, else e.g. "Borrowed".
 export function eventLabel(event) {
-  const label = EVENT_LABELS[event.type] ?? event.type;
-  return event.condition ? `${label} to ${CONDITION_LABELS[event.condition]}` : label;
+  return EVENT_LABELS[event.type] ?? event.type;
 }
 
-// "D569 → D751", "→ D751" when only the target room is known, or "—" without rooms.
-export function roomMove(fromRoom, toRoom) {
-  if (fromRoom && toRoom) return `${fromRoom.name} → ${toRoom.name}`;
-  if (toRoom) return `→ ${toRoom.name}`;
-  if (fromRoom) return `${fromRoom.name} →`;
+// The "From → To" cell: "D751 → D569", "→ D751" when only the target room is known, or for a
+// status change the new status, "→ Needs repair" (the old status is not stored). "—" otherwise.
+export function eventFromTo(event) {
+  const from = event.type === 'STATUS_CHANGED' && event.condition ? null : event.fromRoom?.name;
+  const to =
+    event.type === 'STATUS_CHANGED' && event.condition
+      ? CONDITION_LABELS[event.condition]
+      : event.toRoom?.name;
+  if (from && to) return `${from} → ${to}`;
+  if (to) return `→ ${to}`;
+  if (from) return `${from} →`;
   return '—';
 }

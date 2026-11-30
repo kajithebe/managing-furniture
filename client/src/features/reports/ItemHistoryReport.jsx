@@ -4,15 +4,15 @@ import { downloadItemHistoryCsv, getItemHistoryReport } from '../../api/reports.
 import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
 import LoadError from '../../components/ui/LoadError.jsx';
+import SortButton from '../../components/ui/SortButton.jsx';
 import Table from '../../components/ui/Table.jsx';
-import { formatDayClock } from '../dashboard/format.js';
-import { eventLabel, roomMove } from './historyText.js';
+import { formatDateTime } from '../requests/format.js';
+import { eventFromTo, eventLabel } from './historyText.js';
 import Pagination from './Pagination.jsx';
 import ReportsHeader from './ReportsHeader.jsx';
 
-// M9 Reports › Item history (MF-32): one item (asset code), a date range, or both; a table of
-// the history events, newest first, 25 per page. Download CSV has all rows.
-// Figma has no Item history tab, so it follows the other M9 tabs (decided in MF-32).
+// M9 Reports › Item history (MF-32): search by asset code, a date range, or both; a sortable
+// table of the history events (newest first by default), 25 per page. Download CSV has all rows.
 const PAGE_SIZE = 25;
 const NO_FILTERS = { code: '', from: '', to: '' };
 
@@ -22,17 +22,20 @@ const TYPING_DELAY_MS = 400;
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
-// The Item history columns (01 › Reports: date, event, user, from → to room, note), with the
-// item first, so a date range shows which item each event belongs to.
+// Newest event first, as before the first click on a sort arrow.
+const DEFAULT_SORT = { column: 'date', order: 'desc' };
+
+// The M9 Item history columns. `key` is also the sort column of the API
+// (GET /reports/item-history, sort=).
 const COLUMNS = [
   {
-    key: 'createdAt',
-    header: 'Date',
-    render: (row) => <span className="whitespace-nowrap">{formatDayClock(row.createdAt)}</span>,
+    key: 'date',
+    label: 'Date',
+    render: (row) => <span className="whitespace-nowrap">{formatDateTime(row.createdAt)}</span>,
   },
   {
     key: 'item',
-    header: 'Item',
+    label: 'Item',
     render: (row) => (
       <Link
         to={`/mod/items/${encodeURIComponent(row.item.code)}`}
@@ -42,16 +45,17 @@ const COLUMNS = [
       </Link>
     ),
   },
-  { key: 'type', header: 'Event', render: eventLabel },
-  // Events made by the system (e.g. "Not yet returned") have no user.
-  { key: 'user', header: 'User', render: (row) => row.user?.name ?? '—' },
-  { key: 'rooms', header: 'From → To', render: (row) => roomMove(row.fromRoom, row.toRoom) },
-  { key: 'note', header: 'Note', render: (row) => row.note ?? '—' },
+  { key: 'event', label: 'Event', render: eventLabel },
+  // Events made by the system (e.g. "Not yet returned") have no person.
+  { key: 'person', label: 'Person', render: (row) => row.user?.name ?? '—' },
+  { key: 'fromTo', label: 'From → To', render: eventFromTo },
+  { key: 'note', label: 'Note', render: (row) => row.note ?? '—' },
 ];
 
 export default function ItemHistoryReport() {
   const [codeText, setCodeText] = useState('');
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const [page, setPage] = useState(1);
   // Counts "Try again" clicks; a new value loads the list again with the same filters.
   const [attempt, setAttempt] = useState(0);
@@ -85,8 +89,11 @@ export default function ItemHistoryReport() {
       : '';
 
   const params = useMemo(
-    () => (dateError ? null : { ...filters, page, pageSize: PAGE_SIZE }),
-    [filters, page, dateError],
+    () =>
+      dateError
+        ? null
+        : { ...filters, sort: sort.column, order: sort.order, page, pageSize: PAGE_SIZE },
+    [filters, sort, page, dateError],
   );
   const loading = params !== null && (result.params !== params || result.attempt !== attempt);
   const loadFailed = !loading && result.failed;
@@ -111,6 +118,15 @@ export default function ItemHistoryReport() {
     setPage(1);
   }
 
+  function changeSort(column) {
+    setSort((current) =>
+      current.column === column
+        ? { column, order: current.order === 'asc' ? 'desc' : 'asc' }
+        : { column, order: 'asc' },
+    );
+    setPage(1);
+  }
+
   function clearFilters() {
     setCodeText('');
     setFilters(NO_FILTERS);
@@ -129,6 +145,12 @@ export default function ItemHistoryReport() {
       setDownloading(false);
     }
   }
+
+  const tableColumns = COLUMNS.map((column) => ({
+    key: column.key,
+    header: <SortButton column={column} sort={sort} onSort={changeSort} />,
+    render: column.render,
+  }));
 
   const filtersChosen = Boolean(codeText.trim()) || Object.values(filters).some(Boolean);
   const emptyState = filtersChosen ? (
@@ -155,11 +177,10 @@ export default function ItemHistoryReport() {
         }
       />
 
-      <div className="mt-4 grid grid-cols-3 gap-4">
+      <div className="mt-4 grid grid-cols-[2fr_1fr_1fr] gap-4">
         <Input
           id="item-history-code"
-          label="Asset code"
-          hint="One item, e.g. MP-00123. Leave empty for all items."
+          label="Search by asset code"
           mono
           maxLength={30}
           value={codeText}
@@ -195,7 +216,7 @@ export default function ItemHistoryReport() {
           <div aria-busy={loading} className={`mt-4 ${loading ? 'opacity-60' : ''}`}>
             <Table
               caption="Item history"
-              columns={COLUMNS}
+              columns={tableColumns}
               rows={result.data}
               emptyText={loading ? 'Loading…' : emptyState}
               footer={

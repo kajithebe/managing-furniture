@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getLookups } from '../../api/lookups.js';
 import { downloadLoansCsv, getLoansReport } from '../../api/reports.js';
-import Badge from '../../components/ui/Badge.jsx';
 import Button from '../../components/ui/Button.jsx';
 import Input from '../../components/ui/Input.jsx';
 import LoadError from '../../components/ui/LoadError.jsx';
 import Select from '../../components/ui/Select.jsx';
+import SortButton from '../../components/ui/SortButton.jsx';
 import Table from '../../components/ui/Table.jsx';
 import { formatDayClock } from '../dashboard/format.js';
+import { formatDateTime } from '../requests/format.js';
 import LoansSummary from './LoansSummary.jsx';
 import Pagination from './Pagination.jsx';
 import ReportsHeader from './ReportsHeader.jsx';
 
 // M9 Reports › Loans (MF-32): date range, Category, Room and Status filters, the summary
-// numbers, and a table of the loans, newest first, 25 per page. Download CSV has all rows.
-// Figma has no Loans tab, so it follows the other M9 tabs (decided in MF-32).
+// tiles, and a sortable table of the loans (newest first by default), 25 per page.
+// Download CSV has all rows, with the borrower's email.
 const PAGE_SIZE = 25;
 const NO_FILTERS = { from: '', to: '', category: '', room: '', status: '' };
 
@@ -27,55 +28,39 @@ function toOptions(list) {
   return list.map((entry) => ({ value: String(entry.id), label: entry.name }));
 }
 
-const when = (value) =>
+// Newest loan first, as before the first click on a sort arrow.
+const DEFAULT_SORT = { column: 'loanDate', order: 'desc' };
+
+// "9 Nov, 14:00" for Due and Returned at; "—" when the loan is not back yet.
+const dayClock = (value) =>
   value ? <span className="whitespace-nowrap">{formatDayClock(value)}</span> : '—';
 
-// The Loans columns (01 › Reports): loan date, borrower, items, from → to, reason, due,
-// returned at, late. The borrower's email is shown: this page is for moderators and admins.
+// The M9 Loans columns. `key` is also the sort column of the API (GET /reports/loans, sort=).
+// The table shows the borrower's name only; the CSV also has the email.
 const COLUMNS = [
-  { key: 'createdAt', header: 'Loan date', render: (row) => when(row.createdAt) },
   {
-    key: 'borrower',
-    header: 'Borrower',
-    render: (row) => (
-      <>
-        <span className="block">{row.borrower.name}</span>
-        <span className="block break-all text-muted">{row.borrower.email}</span>
-      </>
-    ),
+    key: 'loanDate',
+    label: 'Loan date',
+    render: (row) => <span className="whitespace-nowrap">{formatDateTime(row.createdAt)}</span>,
   },
+  { key: 'borrower', label: 'Borrower', render: (row) => row.borrower.name },
+  { key: 'items', label: 'Items', render: (row) => row.items.length },
   {
-    key: 'items',
-    header: 'Items',
-    render: (row) => (
-      <ul className="space-y-0.5">
-        {row.items.map((item) => (
-          <li key={item.id}>
-            {item.name} <span className="whitespace-nowrap font-mono">{item.code}</span>
-          </li>
-        ))}
-      </ul>
-    ),
-  },
-  {
-    key: 'rooms',
-    header: 'From → To',
+    key: 'fromTo',
+    label: 'From → To',
     render: (row) =>
       `${row.fromRooms.map((room) => room.name).join(', ') || '—'} → ${row.toRoom?.name ?? '—'}`,
   },
-  { key: 'reason', header: 'Reason' },
-  { key: 'dueAt', header: 'Due', render: (row) => when(row.dueAt) },
-  { key: 'returnedAt', header: 'Returned at', render: (row) => when(row.returnedAt) },
-  {
-    key: 'late',
-    header: 'Late',
-    render: (row) => (row.late ? <Badge status="overdue">Late</Badge> : '—'),
-  },
+  { key: 'reason', label: 'Reason', render: (row) => row.reason },
+  { key: 'due', label: 'Due', render: (row) => dayClock(row.dueAt) },
+  { key: 'returnedAt', label: 'Returned at', render: (row) => dayClock(row.returnedAt) },
+  { key: 'late', label: 'Late (Yes/No)', render: (row) => (row.late ? 'Yes' : 'No') },
 ];
 
 export default function LoansReport() {
   const [lookups, setLookups] = useState(null);
   const [filters, setFilters] = useState(NO_FILTERS);
+  const [sort, setSort] = useState(DEFAULT_SORT);
   const [page, setPage] = useState(1);
   // Counts "Try again" clicks; a new value loads the lists again with the same filters.
   const [attempt, setAttempt] = useState(0);
@@ -99,8 +84,11 @@ export default function LoansReport() {
       : '';
 
   const params = useMemo(
-    () => (dateError ? null : { ...filters, page, pageSize: PAGE_SIZE }),
-    [filters, page, dateError],
+    () =>
+      dateError
+        ? null
+        : { ...filters, sort: sort.column, order: sort.order, page, pageSize: PAGE_SIZE },
+    [filters, sort, page, dateError],
   );
   const loading = params !== null && (result.params !== params || result.attempt !== attempt);
   const loadFailed = !loading && (result.failed || lookupsFailed);
@@ -147,6 +135,15 @@ export default function LoansReport() {
     setPage(1);
   }
 
+  function changeSort(column) {
+    setSort((current) =>
+      current.column === column
+        ? { column, order: current.order === 'asc' ? 'desc' : 'asc' }
+        : { column, order: 'asc' },
+    );
+    setPage(1);
+  }
+
   function clearFilters() {
     setFilters(NO_FILTERS);
     setPage(1);
@@ -164,6 +161,12 @@ export default function LoansReport() {
       setDownloading(false);
     }
   }
+
+  const tableColumns = COLUMNS.map((column) => ({
+    key: column.key,
+    header: <SortButton column={column} sort={sort} onSort={changeSort} />,
+    render: column.render,
+  }));
 
   const filtersChosen = Object.values(filters).some(Boolean);
   const emptyState = filtersChosen ? (
@@ -248,7 +251,7 @@ export default function LoansReport() {
             <Table
               className="mt-4"
               caption="Loans"
-              columns={COLUMNS}
+              columns={tableColumns}
               rows={result.data}
               emptyText={loading ? 'Loading…' : emptyState}
               footer={

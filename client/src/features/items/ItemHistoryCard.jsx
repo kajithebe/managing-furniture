@@ -59,11 +59,10 @@ function describe(event) {
   }
 }
 
-// "· Reason: wobbly leg" for the actions that ask for a reason (M7), "· Group work" otherwise.
+// As in M7: "· Reason: wobbly leg" on a status change, "· found in corridor" on the others.
 function noteText(event) {
   if (!event.note) return '';
-  const reasonTypes = ['STATUS_CHANGED', 'LOCATION_CORRECTED', 'HOME_CHANGED'];
-  return reasonTypes.includes(event.type) ? ` · Reason: ${event.note}` : ` · ${event.note}`;
+  return event.type === 'STATUS_CHANGED' ? ` · Reason: ${event.note}` : ` · ${event.note}`;
 }
 
 function HistoryEntry({ event }) {

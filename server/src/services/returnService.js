@@ -29,7 +29,7 @@ const returnFields = {
 
 // POST /api/loans/:id/return. Only the logged-in user's own loan: another user's loan is
 // "not found", so loan ids cannot be probed. The reply is the loan in the Loan shape (S9, S10).
-export async function returnItems(userId, loanId, { roomQrToken, roomId, itemCodes }) {
+export async function returnItems(userId, loanId, { roomQrToken, itemCodes }) {
   const returnedAt = new Date();
 
   // One transaction: the items, their moves, the history and closing the loan are saved
@@ -40,9 +40,9 @@ export async function returnItems(userId, loanId, { roomQrToken, roomId, itemCod
       throw new AppError(404, 'NOT_FOUND', 'Not found.');
     }
 
-    // The scanned door QR, or the room typed on S8 ("Type the room instead").
+    // The scanned door QR (S8 or S12); typing the room is not possible (decided 30 Nov 2026).
     const room = await tx.room.findUnique({
-      where: roomQrToken ? { qrToken: roomQrToken } : { id: roomId },
+      where: { qrToken: roomQrToken },
       select: { id: true, name: true },
     });
     if (!room) {

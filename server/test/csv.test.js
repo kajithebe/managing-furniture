@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvCell, toCsv } from '../src/utils/csv.js';
+import { csvCell, parseCsv, toCsv } from '../src/utils/csv.js';
 
 describe('csvCell', () => {
   it('leaves normal text unchanged', () => {
@@ -66,5 +66,70 @@ describe('toCsv', () => {
   it('guards every data cell against formulas', () => {
     const csv = toCsv(columns, [{ code: '=cmd', colour: '@x', wheels: null }]);
     expect(csv).toContain("'=cmd;'@x;\r\n");
+  });
+});
+
+describe('parseCsv', () => {
+  it('reads a file with ; and a BOM, like the files the app writes', () => {
+    expect(parseCsv('\uFEFFCategory;Name\r\nChair;Office chair\r\n')).toEqual([
+      ['Category', 'Name'],
+      ['Chair', 'Office chair'],
+    ]);
+  });
+
+  it('reads a file with , when the first line has more commas', () => {
+    expect(parseCsv('Category,Name\nTable,Desk\n')).toEqual([
+      ['Category', 'Name'],
+      ['Table', 'Desk'],
+    ]);
+  });
+
+  it('keeps commas inside cells of a ; file', () => {
+    expect(parseCsv('Name;Notes\nChair;Grey, wobbly\n')).toEqual([
+      ['Name', 'Notes'],
+      ['Chair', 'Grey, wobbly'],
+    ]);
+  });
+
+  it('reads quoted cells with the separator, quotes and line breaks', () => {
+    expect(parseCsv('Name;Notes\n"A;B";"Say ""hi""\nsecond line"\n')).toEqual([
+      ['Name', 'Notes'],
+      ['A;B', 'Say "hi"\nsecond line'],
+    ]);
+  });
+
+  it('accepts \\r\\n, \\n and \\r line ends, and a last line without a line break', () => {
+    expect(parseCsv('A;B\r\n1;2\n3;4\r5;6')).toEqual([
+      ['A', 'B'],
+      ['1', '2'],
+      ['3', '4'],
+      ['5', '6'],
+    ]);
+  });
+
+  it('keeps empty cells and blank lines, so row numbers match Excel', () => {
+    expect(parseCsv('A;B;C\n;x;\n\n1;2;3\n')).toEqual([
+      ['A', 'B', 'C'],
+      ['', 'x', ''],
+      [''],
+      ['1', '2', '3'],
+    ]);
+  });
+
+  it('returns no records for an empty file', () => {
+    expect(parseCsv('')).toEqual([]);
+    expect(parseCsv('\uFEFF')).toEqual([]);
+  });
+
+  it('reads back what toCsv writes', () => {
+    const columns = [
+      { header: 'Name', value: (row) => row.name },
+      { header: 'Notes', value: (row) => row.notes },
+    ];
+    const rows = [{ name: 'Chair', notes: 'Has; "quotes"\nand lines' }];
+    expect(parseCsv(toCsv(columns, rows))).toEqual([
+      ['Name', 'Notes'],
+      ['Chair', 'Has; "quotes"\nand lines'],
+    ]);
   });
 });

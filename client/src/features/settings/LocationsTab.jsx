@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getLocations, updateLocation } from '../../api/settings.js';
 import Button from '../../components/ui/Button.jsx';
+import Checkbox from '../../components/ui/Checkbox.jsx';
 import LoadError from '../../components/ui/LoadError.jsx';
 import Toast from '../../components/ui/Toast.jsx';
 import AddEntryDialog from '../items/AddEntryDialog.jsx';
@@ -21,12 +23,17 @@ import {
 // "+ Add campus / building / room" open the same P4–P6 pop-ups as "+ Add new" on the item form;
 // Rename opens the same pop-up with the entry's values (P7). Archive is disabled while the entry
 // is in use (the reason shows on hover). "Bulk add rooms" adds a pasted list of rooms to the
-// chosen building. Every action saves at once.
+// chosen building. Ticking rooms and "Print door labels" opens the M8 print page (MF-09) with
+// those rooms; archived rooms can be printed too (02 › Labels). Every action saves at once.
 // Built differently from the A1 design (agreed with Kaji 30 Nov 2026): archived entries are
 // shown greyed out with a Restore link, so an archive by mistake can be undone; and there is no
 // "Save changes" button, only "Last changed by …".
 // SettingsPage shows the heading and the tabs above it.
+// The labels page prints at most 200 labels at a time (02 › Labels).
+const LABELS_MAX = 200;
+
 export default function LocationsTab() {
+  const navigate = useNavigate();
   // A new value loads the tree again, e.g. after a change. The old tree stays on screen meanwhile.
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState({ data: null, failed: false });
@@ -37,6 +44,9 @@ export default function LocationsTab() {
   const [dialog, setDialog] = useState(null);
   // What Bulk add rooms did, shown until the next action (too long for a toast).
   const [bulkResult, setBulkResult] = useState('');
+  // Ticked rooms for "Print door labels", in the order they were ticked. They belong to one
+  // building: choosing another building starts a new selection.
+  const [selection, setSelection] = useState({ buildingId: null, roomIds: [] });
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -90,6 +100,16 @@ export default function LocationsTab() {
   const buildings = campus?.buildings ?? [];
   const building = buildings.find((entry) => entry.id === buildingId) ?? buildings[0] ?? null;
   const rooms = building?.rooms ?? [];
+  const selectedRoomIds = selection.buildingId === building?.id ? selection.roomIds : [];
+
+  function toggleRoom(roomId, checked) {
+    const others = selectedRoomIds.filter((id) => id !== roomId);
+    setSelection({ buildingId: building.id, roomIds: checked ? [...others, roomId] : others });
+  }
+
+  function printDoorLabels() {
+    navigate(`/mod/labels?type=rooms&ids=${selectedRoomIds.join(',')}`);
+  }
 
   // The line at the top of the P5 / P6 pop-ups: where the building or room is added.
   const campusParent = campus && { id: campus.id, text: `Campus: ${campus.name}` };
@@ -183,6 +203,19 @@ export default function LocationsTab() {
             </div>
           }
           entries={rooms}
+          renderEntry={(room) => (
+            <Checkbox
+              id={`room-${room.id}`}
+              label={
+                <span className={room.archived ? 'text-muted' : undefined}>
+                  {room.name}
+                  {room.archived && <span className="ml-2 text-xs">Archived</span>}
+                </span>
+              }
+              checked={selectedRoomIds.includes(room.id)}
+              onChange={(event) => toggleRoom(room.id, event.target.checked)}
+            />
+          )}
           actions={actions(
             'room',
             roomArchiveBlocked,
@@ -193,7 +226,12 @@ export default function LocationsTab() {
             building ? `No rooms in building ${building.name} yet.` : 'Add a building first.'
           }
           footer={
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col items-start gap-2">
+              {selectedRoomIds.length > LABELS_MAX && (
+                <p role="alert" className="text-xs text-danger">
+                  ! You can print up to {LABELS_MAX} labels at a time.
+                </p>
+              )}
               <Button
                 variant="secondary"
                 disabled={!building || building.archived}
@@ -204,6 +242,18 @@ export default function LocationsTab() {
               >
                 Bulk add rooms
               </Button>
+              <Button
+                disabled={selectedRoomIds.length === 0 || selectedRoomIds.length > LABELS_MAX}
+                aria-describedby="locations-selected-rooms"
+                onClick={printDoorLabels}
+              >
+                Print door labels
+              </Button>
+              <p id="locations-selected-rooms" className="text-xs text-muted">
+                {selectedRoomIds.length === 0
+                  ? 'Tick rooms to print their door labels.'
+                  : `${selectedRoomIds.length === 1 ? '1 room' : `${selectedRoomIds.length} rooms`} selected`}
+              </p>
             </div>
           }
         />

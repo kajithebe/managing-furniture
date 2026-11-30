@@ -1,6 +1,7 @@
 import { Navigate, NavLink, useParams } from 'react-router-dom';
 import Card from '../components/ui/Card.jsx';
 import AssetCodesTab from '../features/settings/AssetCodesTab.jsx';
+import CategoriesTab from '../features/settings/CategoriesTab.jsx';
 import LoanRulesTab from '../features/settings/LoanRulesTab.jsx';
 import { SETTINGS_TABS } from '../features/settings/settingsTabs.js';
 
@@ -11,6 +12,7 @@ const focusRing =
 // Asset codes with MF-21.
 const TAB_CONTENT = {
   rules: LoanRulesTab,
+  categories: CategoriesTab,
   codes: AssetCodesTab,
 };
 

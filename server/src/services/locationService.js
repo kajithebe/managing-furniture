@@ -343,3 +343,63 @@ export async function updateRoom(id, changes, actorId) {
     throw err;
   }
 }
+
+// POST /api/admin/rooms/bulk (A1 "Bulk add rooms"): `names` is already validated (1–200 names).
+// - Names that appear twice in the list (ignoring case) are added once.
+// - Names that already exist in the building, archived rooms included, are skipped, not an
+//   error, so a list can be pasted again (MF-30, needs team agreement).
+// - Every new room gets its own random qrToken; one AuditLog row per room, as for "+ Add new".
+// All rooms are saved in one transaction. → { created: [{ id, name, buildingId }], skipped }
+export async function bulkAddRooms({ buildingId, names }, actorId) {
+  await checkParent(prisma.building, buildingId, 'Building');
+
+  const unique = [];
+  const seen = new Set();
+  for (const name of names) {
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(name);
+    }
+  }
+
+  const existing = await prisma.room.findMany({ where: { buildingId }, select: { name: true } });
+  const existingByKey = new Map(existing.map((room) => [room.name.toLowerCase(), room.name]));
+  const skipped = unique
+    .filter((name) => existingByKey.has(name.toLowerCase()))
+    .map((name) => existingByKey.get(name.toLowerCase()));
+  const toCreate = unique.filter((name) => !existingByKey.has(name.toLowerCase()));
+
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const rooms = [];
+      for (const name of toCreate) {
+        // qrToken is not returned or logged: door labels (MF-09) read it from the database.
+        const room = await tx.room.create({
+          data: { buildingId, name, qrToken: newQrToken() },
+          select: { id: true, name: true, buildingId: true },
+        });
+        await logChange(tx, {
+          actorId,
+          entity: 'Room',
+          entityId: room.id,
+          action: 'create',
+          after: room,
+        });
+        rooms.push(room);
+      }
+      return rooms;
+    });
+    return { created, skipped };
+  } catch (err) {
+    // Someone added one of the rooms at the same moment: nothing was saved.
+    if (err.code === 'P2002') {
+      throw new AppError(
+        409,
+        'DUPLICATE_NAME',
+        'One of these rooms was added at the same moment. Try again.',
+      );
+    }
+    throw err;
+  }
+}

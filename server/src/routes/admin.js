@@ -13,7 +13,7 @@ import {
   getLoanRules,
   updateLoanRules,
 } from '../services/settingsService.js';
-import { updateBuilding, updateRoom } from '../services/locationService.js';
+import { bulkAddRooms, updateBuilding, updateRoom } from '../services/locationService.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();
@@ -228,4 +228,20 @@ adminRouter.patch('/rooms/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
   const changes = locationChanges.parse(req.body ?? {});
   res.json(await updateRoom(id, changes, req.user.id));
+});
+
+// A1 "Bulk add rooms": the page splits the pasted list (lines or commas) into names.
+// At most 200 rooms per call, the same limit as bulk add of items.
+const bulkRoomsBody = z.object({
+  buildingId: z.number().int().positive(),
+  names: z
+    .array(nameSchema)
+    .min(1, 'Add at least one room')
+    .max(200, 'At most 200 rooms at a time'),
+});
+
+// POST /api/admin/rooms/bulk → 201 { created: [{ id, name, buildingId }], skipped: [names] }
+adminRouter.post('/rooms/bulk', async (req, res) => {
+  const body = bulkRoomsBody.parse(req.body ?? {});
+  res.status(201).json(await bulkAddRooms(body, req.user.id));
 });

@@ -37,12 +37,12 @@ loansRouter.get('/mine', requireAuth, async (req, res) => {
 
 const loanParams = z.object({ id: z.coerce.number().int().positive() });
 
-// S8 + S9: the home room and the scanned item codes (one or more). The room is the scanned
-// door QR (roomQrToken) or, after "Type the room instead", the chosen room (roomId).
+// S8 + S9: the scanned door QR of the home room and the item codes (one or more).
+// The room must be scanned: roomQrToken is required, and .strict() refuses any other key,
+// so the old roomId ("Type the room instead") gives VALIDATION_ERROR.
 const returnBody = z
   .object({
-    roomQrToken: z.string().trim().min(1).max(64).optional(),
-    roomId: z.number().int().positive().optional(),
+    roomQrToken: z.string().trim().min(1).max(64),
     itemCodes: z
       .array(itemCode)
       .min(1)
@@ -51,9 +51,7 @@ const returnBody = z
         message: 'Each item can be returned only once per call.',
       }),
   })
-  .refine((body) => (body.roomQrToken === undefined) !== (body.roomId === undefined), {
-    message: 'Send either roomQrToken or roomId.',
-  });
+  .strict();
 
 // POST /api/loans/:id/return – user. Returns the items; the reply is the loan (S9, S10).
 loansRouter.post('/:id/return', requireAuth, async (req, res) => {

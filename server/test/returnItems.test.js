@@ -1,4 +1,5 @@
-// POST /api/loans/:id/return (MF-19): S9 item scans, partial return, loan closed (S10).
+// POST /api/loans/:id/return (MF-19, MF-38): room scan required, S9 item scans, partial return,
+// loan closed (S10).
 // The database is mocked, so these tests run anywhere, including CI.
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -129,21 +130,26 @@ describe('POST /api/loans/:id/return', () => {
     expect(prisma.loan.findFirst.mock.calls[0][0].where).toEqual({ id: 9, userId: 7 });
   });
 
+  // The room must be scanned: no roomId, no body without roomQrToken.
   it.each([
-    ['neither', { itemCodes: ['MP-00123'] }],
-    ['both', { roomQrToken: TOKEN, roomId: D569.id, itemCodes: ['MP-00123'] }],
-  ])('needs either roomQrToken or roomId, not %s', async (_, data) => {
+    ['without roomQrToken', { itemCodes: ['MP-00123'] }],
+    ['with roomId instead of roomQrToken', { roomId: D569.id, itemCodes: ['MP-00123'] }],
+    [
+      'with roomId next to roomQrToken',
+      { roomQrToken: TOKEN, roomId: D569.id, itemCodes: ['MP-00123'] },
+    ],
+  ])('refuses a body %s', async (_, data) => {
     const res = await post(data);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('S8 "Type the room instead": finds the room by roomId', async () => {
-    const res = await post({ roomId: D569.id, itemCodes: ['MP-00123'] });
+  it('S8: finds the room by the scanned door QR', async () => {
+    const res = await post({ roomQrToken: TOKEN, itemCodes: ['MP-00123'] });
 
     expect(res.status).toBe(200);
-    expect(prisma.room.findUnique.mock.calls[0][0].where).toEqual({ id: D569.id });
+    expect(prisma.room.findUnique.mock.calls[0][0].where).toEqual({ qrToken: TOKEN });
     expect(prisma.loanItem.updateMany).toHaveBeenCalledTimes(1);
   });
 

@@ -4,7 +4,7 @@
 import { env } from '../config/env.js';
 import { prisma } from '../db.js';
 import { AppError } from '../middleware/error.js';
-import { buildCode, CODE_MAX_LENGTH, yearPart } from './codeService.js';
+import { buildCode, CODE_MAX_LENGTH, reserveCodeGroups, yearPart } from './codeService.js';
 import { checkRows, readImportFile } from './importRules.js';
 import { getLookups } from './lookupService.js';
 
@@ -52,12 +52,60 @@ function checkCodeLengths(valid, lookups, setting) {
   return { ready, tooLong };
 }
 
-// POST /api/items/import. Reads and checks the file; with dryRun nothing is saved and no
-// running numbers are used up ("Check file").
-// → { rows, validRows, items, errors: [{ row, messages }], created: [] }
+// Creates the items of the ready rows in one transaction: all of them or none. Codes come
+// from the code format with one reservation for all rows (reserveCodeGroups), in file order;
+// each item gets one CREATED event, like Add item. Returns the new codes in that order.
+async function createImportedItems(ready, lookups, userId) {
+  const categoryName = (id) => lookups.categories.find((category) => category.id === id).name;
+
+  return prisma.$transaction(async (tx) => {
+    const codeGroups = await reserveCodeGroups(
+      tx,
+      ready.map((entry) => ({ count: entry.item.quantity, parts: entry.parts })),
+    );
+
+    // The same fields as Add item (itemService.createItems): the name defaults to the category
+    // name and the current room to the home room.
+    const data = ready.flatMap(({ item }, index) => {
+      const fields = { ...item };
+      delete fields.quantity; // not an Item field: it is the number of codes in the group
+      return codeGroups[index].map((code) => ({
+        ...fields,
+        code,
+        name: fields.name || categoryName(fields.categoryId),
+        currentRoomId: fields.currentRoomId ?? fields.homeRoomId,
+        createdById: userId,
+      }));
+    });
+
+    const items = await tx.item.createManyAndReturn({
+      data,
+      select: { id: true, code: true, currentRoomId: true },
+    });
+
+    // Item history: one CREATED event per item.
+    await tx.itemEvent.createMany({
+      data: items.map((created) => ({
+        itemId: created.id,
+        type: 'CREATED',
+        userId,
+        toRoomId: created.currentRoomId,
+      })),
+    });
+
+    return codeGroups.flat();
+  });
+}
+
+// POST /api/items/import. Reads and checks the file; rows with errors are skipped.
+// - dryRun true ("Check file"): nothing is saved and no running numbers are used up.
+// - dryRun false ("Import"): the ready rows are created (all of them or none).
+// → { rows, validRows, items, errors: [{ row, messages }], created: [codes] }
 // rows: data rows in the file; validRows: rows that can be imported; items: the items those
-// rows would add (quantities added up); errors: the skipped rows, in file order.
-export async function importItems(text, { dryRun }) {
+// rows add (quantities added up); errors: the skipped rows, in file order; created: the codes
+// of the new items, in file order (empty for the check).
+// `userId`: the logged-in moderator, saved as the items' creator and in their CREATED events.
+export async function importItems(text, { dryRun, userId }) {
   const rows = readImportFile(text);
   const [lookups, setting] = await Promise.all([
     getLookups(),
@@ -81,9 +129,8 @@ export async function importItems(text, { dryRun }) {
   }
 
   const report = { rows: rows.length, validRows: ready.length, items, errors, created: [] };
-  if (dryRun) {
+  if (dryRun || ready.length === 0) {
     return report;
   }
-  // Creating the items comes in the next step; until then only the check is allowed.
-  throw new AppError(400, 'VALIDATION_ERROR', 'dryRun: only the check is available');
+  return { ...report, created: await createImportedItems(ready, lookups, userId) };
 }

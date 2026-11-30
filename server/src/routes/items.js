@@ -4,7 +4,7 @@
 // GET  /api/items             moderator  M5 list: filters, search, sorting, paging → { data, total }
 // GET  /api/items/:code       user       one item with rooms, category rule and shown status
 // POST /api/items             moderator  create 1–200 items; returns an array of created items
-// POST /api/items/import      moderator  CSV import (MF-26): { csv, dryRun } → the check report
+// POST /api/items/import      moderator  CSV import (MF-26): { csv, dryRun } → report + new codes
 // PATCH /api/items/:code      moderator  edit details and rooms (code read-only); returns the item
 // PATCH /api/items/:code/status    moderator  change condition with a reason (MF-29); returns the item
 // PATCH /api/items/:code/location  moderator  correct the current room with a reason (MF-29)
@@ -142,16 +142,16 @@ itemsRouter.get('/:code', requireAuth, async (req, res) => {
   res.json(await getItem(code, req.user));
 });
 
-// CSV import (MF-26): the file's text and whether to only check it. The body limit of /api
-// (100 kB) also limits the file. Only the check (dryRun: true) is available for now.
+// CSV import (MF-26): the file's text and whether to only check it ("Check file") or create
+// the items ("Import"). The body limit of /api (100 kB) also limits the file.
 const importSchema = z.object({
   csv: z.string().min(1, 'is required'),
-  dryRun: z.literal(true),
+  dryRun: z.boolean(),
 });
 
 itemsRouter.post('/import', moderator, async (req, res) => {
   const { csv, dryRun } = importSchema.parse(req.body ?? {});
-  res.json(await importItems(csv, { dryRun }));
+  res.json(await importItems(csv, { dryRun, userId: req.user.id }));
 });
 
 itemsRouter.post('/', moderator, async (req, res) => {

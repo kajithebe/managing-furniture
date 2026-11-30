@@ -1,5 +1,6 @@
-// POST /api/items/import (MF-26), "Check file": reads and checks the CSV file and gives the
-// report without saving anything. Moderators and admins only.
+// POST /api/items/import (MF-26): "Check file" (dryRun: true) gives the report without saving
+// anything; "Import" (dryRun: false) creates the ready rows in one transaction and skips the
+// rows with errors. Moderators and admins only.
 // The database is mocked, so these tests run anywhere, including CI.
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,7 +15,8 @@ vi.mock('../src/db.js', () => {
       brand: { findMany: vi.fn() },
       colour: { findMany: vi.fn() },
       campus: { findMany: vi.fn() },
-      item: { createManyAndReturn: vi.fn() },
+      item: { createManyAndReturn: vi.fn(), findFirst: vi.fn() },
+      itemEvent: { createMany: vi.fn() },
       $transaction: vi.fn(),
     },
   };
@@ -102,6 +104,18 @@ beforeEach(() => {
   ]);
   prisma.setting.findUniqueOrThrow.mockResolvedValue({ maxLoanHours: 4 });
   prisma.setting.findUnique.mockResolvedValue({ nextNumber: 124, codeScheme: DEFAULT_SCHEME });
+  // Import: the transaction gets the same mocks as tx; nextNumber was 124 before the update.
+  prisma.$transaction.mockImplementation((callback) => callback(prisma));
+  prisma.setting.update.mockImplementation(({ data }) =>
+    Promise.resolve({
+      nextNumber: 124 + data.nextNumber.increment,
+      codeScheme: DEFAULT_SCHEME,
+    }),
+  );
+  prisma.item.findFirst.mockResolvedValue(null);
+  prisma.item.createManyAndReturn.mockImplementation(({ data }) =>
+    Promise.resolve(data.map((item, i) => ({ id: 500 + i, ...item }))),
+  );
 });
 
 describe('POST /api/items/import (check)', () => {
@@ -197,5 +211,89 @@ describe('POST /api/items/import (check)', () => {
     const res = await postImport({ dryRun: true });
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+describe('POST /api/items/import (import)', () => {
+  it('creates the ready rows in one transaction and skips the rows with errors', async () => {
+    const res = await postImport({
+      csv: csv(
+        { Category: 'Chair', ...HOME, Quantity: '2' },
+        { Category: 'Desk', ...HOME },
+        { Category: 'Table', Name: 'Meeting table', Brand: 'Isku', ...HOME, Status: 'Broken' },
+      ),
+      dryRun: false,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      rows: 3,
+      validRows: 2,
+      items: 3,
+      errors: [{ row: 3, messages: ['Category "Desk" not found'] }],
+      created: ['MP-00124', 'MP-00125', 'MP-00126'],
+    });
+
+    // One reservation for all rows, one insert, one batch of events.
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.setting.update).toHaveBeenCalledTimes(1);
+    expect(prisma.item.createManyAndReturn).toHaveBeenCalledTimes(1);
+    const { data } = prisma.item.createManyAndReturn.mock.calls[0][0];
+    expect(data).toEqual([
+      {
+        categoryId: 1,
+        name: 'Chair', // the category name, like Add item
+        hasWheels: false,
+        wheelCount: null,
+        homeRoomId: 10,
+        currentRoomId: 10, // the home room, like Add item
+        condition: 'GOOD',
+        code: 'MP-00124',
+        createdById: 4,
+      },
+      expect.objectContaining({ code: 'MP-00125', categoryId: 1 }),
+      {
+        categoryId: 3,
+        name: 'Meeting table',
+        brandId: 1,
+        hasWheels: false,
+        wheelCount: null,
+        homeRoomId: 10,
+        currentRoomId: 10,
+        condition: 'BROKEN',
+        code: 'MP-00126',
+        createdById: 4,
+      },
+    ]);
+    expect(prisma.itemEvent.createMany).toHaveBeenCalledWith({
+      data: [500, 501, 502].map((itemId) => ({
+        itemId,
+        type: 'CREATED',
+        userId: 4,
+        toRoomId: 10,
+      })),
+    });
+  });
+
+  it('creates nothing when no row is ready', async () => {
+    const res = await postImport({ csv: csv({ Category: 'Desk', ...HOME }), dryRun: false });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ validRows: 0, items: 0, created: [] });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('creates nothing when a code already exists (CODE_TAKEN, all or none)', async () => {
+    prisma.item.findFirst.mockResolvedValue({ code: 'MP-00124' });
+    const res = await postImport({ csv: csv({ Category: 'Chair', ...HOME }), dryRun: false });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('CODE_TAKEN');
+    expect(prisma.item.createManyAndReturn).not.toHaveBeenCalled();
+  });
+
+  it('needs dryRun, so a file is never imported by mistake (VALIDATION_ERROR)', async () => {
+    const res = await postImport({ csv: csv({ Category: 'Chair', ...HOME }) });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 });

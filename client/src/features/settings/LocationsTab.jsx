@@ -45,7 +45,7 @@ export default function LocationsTab() {
   // What Bulk add rooms did, shown until the next action (too long for a toast).
   const [bulkResult, setBulkResult] = useState('');
   // Ticked rooms for "Print door labels", in the order they were ticked. They belong to one
-  // building: choosing another building starts a new selection.
+  // building: choosing another campus or building clears them (see chooseCampus/chooseBuilding).
   const [selection, setSelection] = useState({ buildingId: null, roomIds: [] });
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -107,6 +107,19 @@ export default function LocationsTab() {
     setSelection({ buildingId: building.id, roomIds: checked ? [...others, roomId] : others });
   }
 
+  const noSelection = { buildingId: null, roomIds: [] };
+
+  function chooseCampus(id) {
+    setCampusId(id);
+    setBuildingId(null);
+    setSelection(noSelection);
+  }
+
+  function chooseBuilding(id) {
+    setBuildingId(id);
+    if (id !== building?.id) setSelection(noSelection);
+  }
+
   function printDoorLabels() {
     navigate(`/mod/labels?type=rooms&ids=${selectedRoomIds.join(',')}`);
   }
@@ -158,10 +171,7 @@ export default function LocationsTab() {
           entries={campuses}
           label={(entry) => `${entry.name} · ${entry.code}`}
           selectedId={campus?.id}
-          onSelect={(id) => {
-            setCampusId(id);
-            setBuildingId(null);
-          }}
+          onSelect={chooseCampus}
           actions={actions('campus', campusArchiveBlocked, null)}
           emptyText="No campuses yet."
         />
@@ -180,7 +190,7 @@ export default function LocationsTab() {
           }
           entries={buildings}
           selectedId={building?.id}
-          onSelect={setBuildingId}
+          onSelect={chooseBuilding}
           actions={actions(
             'building',
             buildingArchiveBlocked,

@@ -35,3 +35,27 @@ export function bulkResultText({ created, skipped }) {
   }
   return parts.join(' · ');
 }
+
+// The pasted names split into the rooms that will be added and the ones that already exist in
+// the building (archived ones included, ignoring case), as the server will do it. `existing`
+// uses the saved spelling: "d569" → "D569". → { toAdd: [names], existing: [names] }
+export function compareWithRooms(names, rooms) {
+  const byKey = new Map(rooms.map((room) => [room.name.toLowerCase(), room.name]));
+  const toAdd = [];
+  const existing = [];
+  for (const name of names) {
+    const saved = byKey.get(name.toLowerCase());
+    if (saved) existing.push(saved);
+    else toAdd.push(name);
+  }
+  return { toAdd, existing };
+}
+
+// P8, before saving: "12 rooms will be added · 2 already exist (D569, D751) and will be skipped"
+export function bulkPreviewText({ toAdd, existing }) {
+  const added =
+    toAdd.length === 0 ? 'No rooms will be added' : `${roomCount(toAdd.length)} will be added`;
+  if (existing.length === 0) return added;
+  const verb = existing.length === 1 ? 'already exists' : 'already exist';
+  return `${added} · ${existing.length} ${verb} (${existing.join(', ')}) and will be skipped`;
+}

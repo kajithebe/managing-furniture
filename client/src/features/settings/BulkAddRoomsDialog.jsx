@@ -1,19 +1,28 @@
 import { useId, useState } from 'react';
 import { bulkAddRooms } from '../../api/settings.js';
 import Modal from '../../components/ui/Modal.jsx';
-import { BULK_ROOMS_MAX, NAME_MAX, roomCount, splitRoomNames } from './bulkRooms.js';
+import {
+  BULK_ROOMS_MAX,
+  NAME_MAX,
+  bulkPreviewText,
+  compareWithRooms,
+  roomCount,
+  splitRoomNames,
+} from './bulkRooms.js';
 
-// A1 "Bulk add rooms" (MF-30; no pop-up for it in the Figma design, so it follows P6
-// "Add new room"): the building it adds to, a box to paste the room list into, and the number of
-// rooms found. "Add N rooms" saves them all in one request; onAdded(result) gets
+// P8 "Bulk add rooms" (figma-3 pop-ups, page 11; MF-30): the building it adds to, a box to paste
+// the room list into, and before saving an info box with how many rooms will be added and which
+// already exist in the building (`rooms`, archived ones included) and will be skipped.
+// "Add 12 rooms" counts only the new rooms and saves them in one request; onAdded(result) gets
 // { created, skipped }. The pop-up cannot be closed while saving.
-export default function BulkAddRoomsDialog({ building, onAdded, onClose }) {
+export default function BulkAddRoomsDialog({ building, rooms, onAdded, onClose }) {
   const id = useId();
   const [text, setText] = useState('');
   const [saving, setSaving] = useState(false);
   const [serverError, setServerError] = useState('');
 
   const names = splitRoomNames(text);
+  const preview = compareWithRooms(names, rooms);
   const tooLong = names.find((name) => name.length > NAME_MAX);
   let error = '';
   if (names.length > BULK_ROOMS_MAX) {
@@ -21,13 +30,14 @@ export default function BulkAddRoomsDialog({ building, onAdded, onClose }) {
   } else if (tooLong) {
     error = `Room names can be at most ${NAME_MAX} characters: ${tooLong.slice(0, 20)}…`;
   }
-  const valid = names.length > 0 && !error;
+  const valid = preview.toAdd.length > 0 && !error;
 
   async function save() {
     if (!valid || saving) return;
     setSaving(true);
     setServerError('');
     try {
+      // The whole list goes to the server, which checks the existing rooms again.
       onAdded(await bulkAddRooms(building.id, names));
     } catch (err) {
       setSaving(false);
@@ -41,7 +51,7 @@ export default function BulkAddRoomsDialog({ building, onAdded, onClose }) {
 
   let saveLabel = 'Add rooms';
   if (saving) saveLabel = 'Saving…';
-  else if (valid) saveLabel = `Add ${roomCount(names.length)}`;
+  else if (valid) saveLabel = `Add ${roomCount(preview.toAdd.length)}`;
 
   return (
     <Modal
@@ -56,27 +66,22 @@ export default function BulkAddRoomsDialog({ building, onAdded, onClose }) {
 
       <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-sm font-semibold text-ink">
-          Room names *
+          Room names, one per line or separated by commas
         </label>
         <textarea
           id={id}
           value={text}
-          rows={8}
-          placeholder={'D501\nD502\nD503'}
-          aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}
+          rows={4}
+          aria-describedby={error ? `${id}-error` : undefined}
           aria-invalid={Boolean(error)}
           onChange={(event) => {
             setText(event.target.value);
             setServerError('');
           }}
-          className={`block w-full rounded border bg-surface px-3 py-2 font-mono text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
+          className={`block w-full rounded border bg-surface px-3 py-2 text-base text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
             error ? 'border-danger' : 'border-line'
           }`}
         />
-        <p id={`${id}-hint`} className="text-xs text-muted">
-          One room per line, or separate them with commas. At most {BULK_ROOMS_MAX} at a time. Rooms
-          that already exist are skipped.
-        </p>
         {error && (
           <p id={`${id}-error`} className="text-xs text-danger">
             ! {error}
@@ -84,9 +89,13 @@ export default function BulkAddRoomsDialog({ building, onAdded, onClose }) {
         )}
       </div>
 
-      <p role="status" className="text-sm text-ink">
-        {names.length > 0 ? `${roomCount(names.length)} found` : ''}
-      </p>
+      <div role="status">
+        {names.length > 0 && !error && (
+          <p className="rounded-card bg-brand-tint px-4 py-3 text-sm text-ink">
+            i {bulkPreviewText(preview)}
+          </p>
+        )}
+      </div>
 
       {serverError && (
         <p role="alert" className="rounded-card bg-danger-bg px-4 py-3 text-sm text-danger">

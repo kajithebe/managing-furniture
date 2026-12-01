@@ -288,6 +288,7 @@ export default function LocationsTab() {
       {dialog?.kind === 'bulk' && (
         <BulkAddRoomsDialog
           building={buildingParent}
+          rooms={rooms}
           onAdded={(bulk) => {
             setDialog(null);
             setBulkResult(bulkResultText(bulk));

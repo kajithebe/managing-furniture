@@ -5,6 +5,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/db.js', () => ({ prisma: { user: { findUnique: vi.fn() } } }));
 vi.mock('../src/services/reportService.js', () => ({
+  // The route checks `sort` against these lists.
+  LOANS_SORT_COLUMNS: [
+    'loanDate',
+    'borrower',
+    'items',
+    'fromTo',
+    'reason',
+    'due',
+    'returnedAt',
+    'late',
+  ],
+  ITEM_HISTORY_SORT_COLUMNS: ['date', 'item', 'event', 'person', 'fromTo', 'note'],
   inventoryReport: vi.fn(),
   inventoryCsv: vi.fn(),
 }));

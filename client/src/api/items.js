@@ -68,3 +68,10 @@ export function importItems(csv, dryRun, options) {
 
 // The template download link (a CSV file with the column headers).
 export const IMPORT_TEMPLATE_URL = '/api/items/import/template';
+
+// M7 History panel (MF-32): GET /api/items/:code/history?page= → { data, total }, newest
+// first, 25 per page. Each event: { id, type, createdAt, user, item, loanId, fromRoom, toRoom,
+// condition, note }.
+export function getItemHistory(code, page, options) {
+  return api.get(`/items/${encodeURIComponent(code)}/history?page=${page}`, options);
+}

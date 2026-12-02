@@ -3,6 +3,7 @@
 //                                        built from the chosen category, home room, brand, colour
 // GET  /api/items             moderator  M5 list: filters, search, sorting, paging → { data, total }
 // GET  /api/items/:code       user       one item with rooms, category rule and shown status
+// GET  /api/items/:code/history  moderator  one item's history events, newest first → { data, total }
 // POST /api/items             moderator  create 1–200 items; returns an array of created items
 // GET  /api/items/import/template  moderator  the CSV template for the import (MF-26)
 // POST /api/items/import      moderator  CSV import (MF-26): { csv, dryRun } → report + new codes
@@ -26,6 +27,7 @@ import {
   SORT_COLUMNS,
   updateItem,
 } from '../services/itemService.js';
+import { itemHistoryOf } from '../services/reportService.js';
 
 // ---------- Validation ----------
 
@@ -161,6 +163,17 @@ const importSchema = z.object({
 itemsRouter.post('/import', moderator, async (req, res) => {
   const { csv, dryRun } = importSchema.parse(req.body ?? {});
   res.json(await importItems(csv, { dryRun, userId: req.user.id }));
+});
+
+// M7 History card (MF-32). Paging: 25 events per page by default, at most 100.
+const historyQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+itemsRouter.get('/:code/history', moderator, async (req, res) => {
+  const { code } = codeParamSchema.parse(req.params);
+  res.json(await itemHistoryOf(code, historyQuerySchema.parse(req.query)));
 });
 
 itemsRouter.post('/', moderator, async (req, res) => {

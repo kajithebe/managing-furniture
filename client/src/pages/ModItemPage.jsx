@@ -6,14 +6,15 @@ import Button from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
 import LoadError from '../components/ui/LoadError.jsx';
 import ChangeStatusDialog from '../features/items/ChangeStatusDialog.jsx';
+import ItemHistoryCard from '../features/items/ItemHistoryCard.jsx';
 import RoomActionDialog from '../features/items/RoomActionDialog.jsx';
 import MarkReturnedDialog from '../features/overdue/MarkReturnedDialog.jsx';
 import { roomPath, wheelsText } from '../features/items/itemText.js';
 import { formatClock } from '../features/requests/format.js';
 
 // M7 · Item details & actions (moderators and admins): /mod/items/:code.
-// The History panel comes with the item history timeline (MF-32); "Open loan detail" comes
-// with the loan detail page (M3, MF-23).
+// The History panel is the item history timeline (MF-32, ItemHistoryCard); "Open loan detail"
+// comes with the loan detail page (M3, MF-37).
 const focusRing =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
@@ -194,6 +195,7 @@ function ItemView({ item, onChange, onReload }) {
           ) : (
             <MoreActionsCard onAction={setAction} />
           )}
+          <ItemHistoryCard item={item} />
         </div>
       </div>
 

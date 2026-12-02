@@ -28,3 +28,26 @@ const LIST_PATHS = {
 export function updateListEntry(kind, id, changes) {
   return api.patch(`${LIST_PATHS[kind]}/${id}`, changes);
 }
+
+// Locations tab (MF-30): → { campuses: [{ id, name, code, archived, buildings: [{ id, name,
+// archived, rooms: [{ id, name, archived, itemCount }] }] }], lastChanged }, archived included.
+export function getLocations(options) {
+  return api.get('/admin/locations', options);
+}
+
+const LOCATION_PATHS = {
+  campus: '/admin/campuses',
+  building: '/admin/buildings',
+  room: '/admin/rooms',
+};
+
+// Rename, Archive and Restore: kind is campus, building or room; changes { name, code? } or
+// { archived } → the updated row.
+export function updateLocation(kind, id, changes) {
+  return api.patch(`${LOCATION_PATHS[kind]}/${id}`, changes);
+}
+
+// "Bulk add rooms": names is the pasted list, already split → { created, skipped }.
+export function bulkAddRooms(buildingId, names) {
+  return api.post('/admin/rooms/bulk', { buildingId, names });
+}

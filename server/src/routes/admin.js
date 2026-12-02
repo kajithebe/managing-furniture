@@ -13,6 +13,12 @@ import {
   getLoanRules,
   updateLoanRules,
 } from '../services/settingsService.js';
+import {
+  bulkAddRooms,
+  getLocations,
+  updateBuilding,
+  updateRoom,
+} from '../services/locationService.js';
 import { USER_SORT_COLUMNS, createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const adminRouter = Router();
@@ -192,4 +198,61 @@ adminRouter.patch('/colours/:id', async (req, res) => {
   const { id } = idParams.parse(req.params);
   const changes = brandOrColourChanges.parse(req.body ?? {});
   res.json(await updateEntry('colour', id, changes, req.user.id));
+});
+
+// A1 Locations tab: all campuses → buildings → rooms, archived ones included.
+// GET /api/admin/locations → { campuses: [{ …, buildings: [{ …, rooms }] }], lastChanged }
+adminRouter.get('/locations', async (req, res) => {
+  res.json(await getLocations());
+});
+
+// Settings → Locations (A1, MF-30): rename, short code and archive a campus.
+// Same body as brands and colours. A campus can be archived only when all its buildings are
+// archived (409 LOCATION_IN_USE). A new short code is used only for the codes of new items.
+const campusChanges = entryChanges(entryFields);
+
+// PATCH /api/admin/campuses/:id → { id, name, code, archived, buildingCount }
+adminRouter.patch('/campuses/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = campusChanges.parse(req.body ?? {});
+  res.json(await updateEntry('campus', id, changes, req.user.id));
+});
+
+// Buildings and rooms have a name but no short code. Rename, or archive / restore on its own.
+// A building can be archived only when all its rooms are archived, a room only when no item
+// has it as home or current room and no open loan goes to it (409 LOCATION_IN_USE).
+// Restoring under an archived campus or building → 409 PARENT_ARCHIVED.
+const locationChanges = entryChanges({
+  name: nameSchema.optional(),
+  archived: z.boolean().optional(),
+});
+
+// PATCH /api/admin/buildings/:id → { id, name, campusId, archived, roomCount }
+adminRouter.patch('/buildings/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = locationChanges.parse(req.body ?? {});
+  res.json(await updateBuilding(id, changes, req.user.id));
+});
+
+// PATCH /api/admin/rooms/:id → { id, name, buildingId, archived, itemCount }
+adminRouter.patch('/rooms/:id', async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  const changes = locationChanges.parse(req.body ?? {});
+  res.json(await updateRoom(id, changes, req.user.id));
+});
+
+// A1 "Bulk add rooms": the page splits the pasted list (lines or commas) into names.
+// At most 200 rooms per call, the same limit as bulk add of items.
+const bulkRoomsBody = z.object({
+  buildingId: z.number().int().positive(),
+  names: z
+    .array(nameSchema)
+    .min(1, 'Add at least one room')
+    .max(200, 'At most 200 rooms at a time'),
+});
+
+// POST /api/admin/rooms/bulk → 201 { created: [{ id, name, buildingId }], skipped: [{ name, archived }] }
+adminRouter.post('/rooms/bulk', async (req, res) => {
+  const body = bulkRoomsBody.parse(req.body ?? {});
+  res.status(201).json(await bulkAddRooms(body, req.user.id));
 });

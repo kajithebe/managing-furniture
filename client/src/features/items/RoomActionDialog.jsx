@@ -42,7 +42,7 @@ export default function RoomActionDialog({ action, item, onSaved, onConflict, on
   const [reasonTouched, setReasonTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  // The open "+ Add new" pop-up (P4–P6): { kind, parent } or null. While it is open, this
+  // The open "+ Add new" pop-up (P4–P6): { kind, startPlace } or null. While it is open, this
   // pop-up is hidden (its values are kept), so only one pop-up handles Esc and Enter.
   const [adding, setAdding] = useState(null);
 
@@ -80,24 +80,17 @@ export default function RoomActionDialog({ action, item, onSaved, onConflict, on
     }
   }
 
-  // Building and room pop-ups show where the entry is added (P5, P6).
+  // Building and room pop-ups ask where the entry goes, starting with the chosen campus and
+  // building (changed from P5, P6; agreed 2 Dec 2026).
   function openAdd(kind) {
-    let parent = null;
-    if (kind === 'building' || kind === 'room') {
-      const campus = lookups.campuses.find((entry) => String(entry.id) === room.campus);
-      const building = campus?.buildings.find((entry) => String(entry.id) === room.building);
-      parent =
-        kind === 'building'
-          ? { id: campus.id, text: `Campus: ${campus.name}` }
-          : { id: building.id, text: `${campus.name} · Building ${building.name}` };
-    }
-    setAdding({ kind, parent });
+    setAdding({ kind, startPlace: { campus: room.campus, building: room.building } });
   }
 
   // The new (or existing, "Use D575") entry is added to the lists and selected.
-  function selectEntry(entry) {
+  // place: the campus and building chosen in the Add building / Add room pop-up.
+  function selectEntry(entry, place) {
     setLookups((current) => addToLookups(current, adding.kind, entry));
-    setRoom((current) => roomValueWith(current, adding.kind, entry));
+    setRoom((current) => roomValueWith(current, adding.kind, entry, place));
     setAdding(null);
   }
 
@@ -149,7 +142,8 @@ export default function RoomActionDialog({ action, item, onSaved, onConflict, on
       {adding && (
         <AddEntryDialog
           kind={adding.kind}
-          parent={adding.parent}
+          campuses={lookups.campuses}
+          startPlace={adding.startPlace}
           onAdded={selectEntry}
           onUse={selectEntry}
           onClose={() => setAdding(null)}

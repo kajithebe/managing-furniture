@@ -133,7 +133,7 @@ export default function ItemFormPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [created, setCreated] = useState(null);
-  // The open "+ Add new" pop-up: { kind, field, parent } or null. field is the form field
+  // The open "+ Add new" pop-up: { kind, field, startPlace } or null. field is the form field
   // that gets the new entry: categoryId, brandId, colourId, homeRoom or currentRoom.
   const [adding, setAdding] = useState(null);
   const [toast, setToast] = useState('');
@@ -180,24 +180,21 @@ export default function ItemFormPage() {
   const touch = (field) => () => setTouched((current) => ({ ...current, [field]: true }));
   const change = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
-  // Opens P1–P6. Building and room pop-ups show where the entry is added (P5, P6).
+  // Opens P1–P6. Building and room pop-ups ask where the entry goes, starting with the
+  // campus and building chosen in the form (changed from P5, P6; agreed 2 Dec 2026).
   function openAdd(kind, field) {
-    let parent = null;
-    if (kind === 'building' || kind === 'room') {
-      const value = form[field];
-      const campus = lookups.campuses.find((entry) => String(entry.id) === value.campus);
-      const building = campus?.buildings.find((entry) => String(entry.id) === value.building);
-      parent =
-        kind === 'building'
-          ? { id: campus.id, text: `Campus: ${campus.name}` }
-          : { id: building.id, text: `${campus.name} · Building ${building.name}` };
-    }
-    setAdding({ kind, field, parent });
+    const value = form[field];
+    const startPlace =
+      kind === 'building' || kind === 'room'
+        ? { campus: value.campus, building: value.building }
+        : null;
+    setAdding({ kind, field, startPlace });
   }
 
   // The new (or existing, "Use Chair") entry is added to the lists and selected.
-  // All other form values stay as they were.
-  function selectEntry(entry, isNew) {
+  // All other form values stay as they were. place: the campus and building chosen in the
+  // Add building / Add room pop-up.
+  function selectEntry(entry, isNew, place) {
     const { kind, field } = adding;
     setLookups((current) => addToLookups(current, kind, entry));
     setForm((current) => ({
@@ -205,7 +202,7 @@ export default function ItemFormPage() {
       // homeRoom and currentRoom hold { campus, building, room }, the others one id.
       [field]:
         typeof current[field] === 'object'
-          ? roomValueWith(current[field], kind, entry)
+          ? roomValueWith(current[field], kind, entry, place)
           : String(entry.id),
     }));
     if (isNew) setToast(`${KIND_NAMES[kind]} ${entry.name} added`);
@@ -545,9 +542,10 @@ export default function ItemFormPage() {
       {adding && (
         <AddEntryDialog
           kind={adding.kind}
-          parent={adding.parent}
-          onAdded={(entry) => selectEntry(entry, true)}
-          onUse={(entry) => selectEntry(entry, false)}
+          campuses={lookups.campuses}
+          startPlace={adding.startPlace}
+          onAdded={(entry, place) => selectEntry(entry, true, place)}
+          onUse={(entry, place) => selectEntry(entry, false, place)}
           onClose={() => setAdding(null)}
         />
       )}

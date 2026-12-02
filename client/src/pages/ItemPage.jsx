@@ -5,6 +5,7 @@ import Badge from '../components/ui/Badge.jsx';
 import Button from '../components/ui/Button.jsx';
 import LoadError from '../components/ui/LoadError.jsx';
 import { addDraftItem, useBorrowDraft } from '../features/borrow/borrowDraft.js';
+import ChangeStatusDialog from '../features/items/ChangeStatusDialog.jsx';
 import { approvalText, dueText, roomPath, wheelsText } from '../features/items/itemText.js';
 import { useAuth } from '../hooks/useAuth.js';
 
@@ -77,11 +78,15 @@ function Footer({ children }) {
   );
 }
 
-function ItemDetails({ item }) {
+// onItemChange(item): show the item the server sent back (after a status change).
+// onReload(): load the item again (it was borrowed or removed while the pop-up was open).
+function ItemDetails({ item, onItemChange, onReload }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const draft = useBorrowDraft();
+  const [changingStatus, setChangingStatus] = useState(false);
   const isStaff = STAFF.includes(user?.role);
+  const onLoan = item.status === 'ON_LOAN';
   // S3 · Already added: this item is already in the borrow request being put together.
   const inDraft = draft.some((draftItem) => draftItem.code === item.code);
 
@@ -98,6 +103,16 @@ function ItemDetails({ item }) {
   function handleBorrow() {
     addDraftItem(item);
     navigate('/borrow');
+  }
+
+  function handleStatusSaved(updated) {
+    setChangingStatus(false);
+    onItemChange(updated);
+  }
+
+  function handleStatusConflict() {
+    setChangingStatus(false);
+    onReload();
   }
 
   return (
@@ -136,6 +151,20 @@ function ItemDetails({ item }) {
               </Button>
             )
           )}
+          {/* MF-40: staff change the status right after scanning; blocked while on loan (02). */}
+          {isStaff && !onLoan && (
+            <Button variant="secondary" fullWidth onClick={() => setChangingStatus(true)}>
+              Change status
+            </Button>
+          )}
+          {isStaff && onLoan && (
+            <p className="flex gap-3 text-[13px] text-muted">
+              <span aria-hidden="true" className="font-semibold">
+                i
+              </span>
+              <span>Mark the item returned first</span>
+            </p>
+          )}
           {isStaff && (
             <Button
               variant="secondary"
@@ -146,6 +175,16 @@ function ItemDetails({ item }) {
             </Button>
           )}
         </Footer>
+      )}
+
+      {changingStatus && (
+        <ChangeStatusDialog
+          // P9 line "Chair MP-00123 · now Available": same name fallback as the title above.
+          item={{ ...item, name: item.name || item.category.name }}
+          onSaved={handleStatusSaved}
+          onConflict={handleStatusConflict}
+          onClose={() => setChangingStatus(false)}
+        />
       )}
     </>
   );
@@ -215,5 +254,12 @@ export default function ItemPage() {
       />
     );
   }
-  return <ItemDetails item={item} />;
+  return (
+    <ItemDetails
+      item={item}
+      // The PATCH reply has the same shape as GET /items/:code (02), so no reload is needed.
+      onItemChange={(updated) => setResult((current) => ({ ...current, item: updated }))}
+      onReload={() => setAttempt((value) => value + 1)}
+    />
+  );
 }

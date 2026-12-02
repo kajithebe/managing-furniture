@@ -5,6 +5,8 @@
 // GET  /api/items/:code       user       one item with rooms, category rule and shown status
 // GET  /api/items/:code/history  moderator  one item's history events, newest first → { data, total }
 // POST /api/items             moderator  create 1–200 items; returns an array of created items
+// GET  /api/items/import/template  moderator  the CSV template for the import (MF-26)
+// POST /api/items/import      moderator  CSV import (MF-26): { csv, dryRun } → report + new codes
 // PATCH /api/items/:code      moderator  edit details and rooms (code read-only); returns the item
 // PATCH /api/items/:code/status    moderator  change condition with a reason (MF-29); returns the item
 // PATCH /api/items/:code/location  moderator  correct the current room with a reason (MF-29)
@@ -14,6 +16,8 @@ import { z } from 'zod';
 import { prisma } from '../db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { itemCodeParts, previewCodes } from '../services/codeService.js';
+import { importTemplate } from '../services/importRules.js';
+import { importItems } from '../services/importService.js';
 import {
   changeCondition,
   createItems,
@@ -136,10 +140,29 @@ itemsRouter.get('/next-code', moderator, async (req, res) => {
   res.json(await previewCodes(prisma, quantity, parts));
 });
 
+// The import template (MF-26): a CSV file with the column headers only.
+itemsRouter.get('/import/template', moderator, (req, res) => {
+  res.attachment('item-import-template.csv');
+  res.type('text/csv; charset=utf-8');
+  res.send(importTemplate());
+});
+
 // Every logged-in user: this is the page a QR scan opens.
 itemsRouter.get('/:code', requireAuth, async (req, res) => {
   const { code } = codeParamSchema.parse(req.params);
   res.json(await getItem(code, req.user));
+});
+
+// CSV import (MF-26): the file's text and whether to only check it ("Check file") or create
+// the items ("Import"). The body limit of /api (100 kB) also limits the file.
+const importSchema = z.object({
+  csv: z.string().min(1, 'is required'),
+  dryRun: z.boolean(),
+});
+
+itemsRouter.post('/import', moderator, async (req, res) => {
+  const { csv, dryRun } = importSchema.parse(req.body ?? {});
+  res.json(await importItems(csv, { dryRun, userId: req.user.id }));
 });
 
 // M7 History card (MF-32). Paging: 25 events per page by default, at most 100.

@@ -173,22 +173,30 @@ export function buildCode(scheme, number, parts = {}) {
   return values.filter((value) => value !== null).join(scheme.separator ?? '');
 }
 
-// Reserves `count` running numbers in one step and returns the new codes in order.
-// Must be called with the transaction client (tx) of prisma.$transaction, so the numbers
-// are only used up if the items are really saved.
-export async function reserveCodes(tx, count, parts = {}) {
+// Reserves running numbers for several groups of items in one step and returns each group's
+// codes, in order: groups = [{ count, parts }] → [[codes of group 1], [codes of group 2], …].
+// Each group has its own parts (e.g. the rows of a CSV import with different categories); the
+// numbers run on from group to group. Must be called with the transaction client (tx) of
+// prisma.$transaction, so the numbers are only used up if the items are really saved.
+export async function reserveCodeGroups(tx, groups) {
+  const total = groups.reduce((sum, group) => sum + group.count, 0);
   // The atomic increment locks the settings row until the transaction ends,
   // so a second request waits instead of reading the same number.
   const setting = await tx.setting.update({
     where: { id: SETTINGS_ID },
-    data: { nextNumber: { increment: count } },
+    data: { nextNumber: { increment: total } },
     select: { nextNumber: true, codeScheme: true },
   });
 
-  const firstNumber = setting.nextNumber - count;
-  const codes = Array.from({ length: count }, (_, i) =>
-    buildCode(setting.codeScheme, firstNumber + i, parts),
+  let number = setting.nextNumber - total;
+  const codeGroups = groups.map(({ count, parts = {} }) =>
+    Array.from({ length: count }, () => {
+      const code = buildCode(setting.codeScheme, number, parts);
+      number += 1;
+      return code;
+    }),
   );
+  const codes = codeGroups.flat();
 
   // Safety net: a short code added after the format was saved can make a code too long for
   // the scanner and the item page. Throwing here rolls back the transaction, numbers included.
@@ -205,6 +213,14 @@ export async function reserveCodes(tx, count, parts = {}) {
     throw new AppError(409, 'CODE_TAKEN', `Asset code ${taken.code} already exists.`);
   }
 
+  return codeGroups;
+}
+
+// Reserves `count` running numbers in one step and returns the new codes in order.
+// Must be called with the transaction client (tx) of prisma.$transaction (see
+// reserveCodeGroups, which does the work for one group).
+export async function reserveCodes(tx, count, parts = {}) {
+  const [codes] = await reserveCodeGroups(tx, [{ count, parts }]);
   return codes;
 }
 

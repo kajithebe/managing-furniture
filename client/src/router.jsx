@@ -6,6 +6,7 @@ import RequireAuth from './features/auth/RequireAuth.jsx';
 import BorrowPage from './pages/BorrowPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import ItemFormPage from './pages/ItemFormPage.jsx';
+import ItemImportPage from './pages/ItemImportPage.jsx';
 import ItemPage from './pages/ItemPage.jsx';
 import ItemsPage from './pages/ItemsPage.jsx';
 import LabelsPage from './pages/LabelsPage.jsx';
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
           { path: '/mod/overdue', element: <OverduePage /> },
           { path: '/mod/items', element: <ItemsPage /> },
           { path: '/mod/items/new', element: <ItemFormPage /> },
+          { path: '/mod/items/import', element: <ItemImportPage /> },
           { path: '/mod/items/:code', element: <ModItemPage /> },
           { path: '/mod/items/:code/edit', element: <ItemFormPage /> },
           { path: '/mod/labels', element: <LabelsPage /> },

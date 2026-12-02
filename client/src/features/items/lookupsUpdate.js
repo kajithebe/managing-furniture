@@ -38,9 +38,12 @@ export function addToLookups(lookups, kind, entry) {
 }
 
 // The new value of a room field ({ campus, building, room }) after adding or using an entry.
-export function roomValueWith(value, kind, entry) {
+// place: the { campus, building } chosen in the Add building / Add room pop-up, which may
+// differ from the form's; without it the form's campus and building stay.
+export function roomValueWith(value, kind, entry, place) {
   const id = String(entry.id);
+  const where = place ?? value;
   if (kind === 'campus') return { campus: id, building: '', room: '' };
-  if (kind === 'building') return { ...value, building: id, room: '' };
-  return { ...value, room: id };
+  if (kind === 'building') return { campus: where.campus, building: id, room: '' };
+  return { campus: where.campus, building: where.building, room: id };
 }

@@ -271,6 +271,7 @@ describe('POST /api/items/import (import)', () => {
         type: 'CREATED',
         userId: 4,
         toRoomId: 10,
+        note: 'Imported from CSV',
       })),
     });
   });

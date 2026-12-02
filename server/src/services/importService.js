@@ -12,6 +12,9 @@ import { getLookups } from './lookupService.js';
 // transaction, and the Items list can print at most 200 labels at a time.
 export const MAX_IMPORT_ITEMS = 2000;
 
+// The note on the CREATED event of every imported item (item history).
+export const IMPORT_EVENT_NOTE = 'Imported from CSV';
+
 // The short codes of an item's code from the lookup lists, without asking the database again:
 // { campus, category, brand, colour, year }, like codeService.itemCodeParts.
 function codeParts(item, lookups, year) {
@@ -83,13 +86,15 @@ async function createImportedItems(ready, lookups, userId) {
       select: { id: true, code: true, currentRoomId: true },
     });
 
-    // Item history: one CREATED event per item.
+    // Item history: one CREATED event per item. The note tells these items apart from items
+    // added with the Add item form ("Created · Imported from CSV" on the M7 History card).
     await tx.itemEvent.createMany({
       data: items.map((created) => ({
         itemId: created.id,
         type: 'CREATED',
         userId,
         toRoomId: created.currentRoomId,
+        note: IMPORT_EVENT_NOTE,
       })),
     });
 

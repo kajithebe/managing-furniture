@@ -18,6 +18,10 @@ const REPEAT_DELAY = 2500;
 // html5-qrcode refuses a scan area smaller than 50 px.
 const MIN_SCAN_AREA = 50;
 
+// After the frame changes size (phone turned, window resized), wait this long for the size to
+// settle, then restart the camera so the scan area is worked out again (MF-41).
+const RESIZE_RESTART_DELAY = 400;
+
 // Makes the camera video fill the UI kit Scanner frame.
 // "!" (important) is needed: html5-qrcode sets inline styles when it starts (position: relative
 // on this element, and a pixel width on the <video> measured when the element had no width),
@@ -71,6 +75,8 @@ export function useScanner({ onScan, active = true }) {
   // useId gives ":r1:"; html5-qrcode finds the element with getElementById, so colons are fine.
   const regionId = `scanner${useId()}`;
   const [error, setError] = useState(null);
+  // Goes up by one when the frame changes size; the camera effect then restarts the scanner.
+  const [restartCount, setRestartCount] = useState(0);
   const onScanRef = useRef(onScan);
   const lastScan = useRef({ text: '', at: 0 });
   // The previous camera must be fully stopped before a new one starts (React StrictMode
@@ -109,11 +115,39 @@ export function useScanner({ onScan, active = true }) {
       }
     });
 
+    // Restart when the frame really changes size. The first report is the starting size;
+    // changes under 2 px (rounding) are ignored, and going back to the starting size
+    // cancels a planned restart.
+    const region = document.getElementById(regionId);
+    let startSize = null;
+    let restartTimer = null;
+    const observer =
+      region && typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(([entry]) => {
+            const { width, height } = entry.contentRect;
+            if (!startSize) {
+              startSize = { width, height };
+              return;
+            }
+            clearTimeout(restartTimer);
+            const sameSize =
+              Math.abs(width - startSize.width) < 2 && Math.abs(height - startSize.height) < 2;
+            if (sameSize) return;
+            restartTimer = setTimeout(
+              () => setRestartCount((count) => count + 1),
+              RESIZE_RESTART_DELAY,
+            );
+          })
+        : null;
+    observer?.observe(region);
+
     return () => {
       cancelled = true;
+      observer?.disconnect();
+      clearTimeout(restartTimer);
       stopped.current = started.then(() => scanner && stopScanner(scanner));
     };
-  }, [regionId, active]);
+  }, [regionId, active, restartCount]);
 
   return { regionId, error };
 }

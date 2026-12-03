@@ -6,6 +6,7 @@ For administrators who install and run the app on a server. Last verified with v
 
 - [Requirements](#requirements)
 - [Install the app](#install-the-app)
+- [Environment variable reference](#environment-variable-reference)
 
 ## Requirements
 
@@ -118,3 +119,46 @@ These are estimates for a small installation: the app was tested on a laptop, no
 | `port is already allocated`                                                 | Another program uses port 3000. In `docker-compose.prod.yml`, change the left number in `'3000:3000'`, e.g. `'8080:3000'`, and point the proxy there. |
 | The login code email does not arrive                                        | Check the `SMTP_…` values and `MAIL_FROM`, then the app's logs. Restart after changing `.env`: `docker compose -f docker-compose.prod.yml up -d`.     |
 | The page shows "Request origin is not allowed." or the login does not stick | `BASE_URL` must be exactly the address in the browser, including `https://`. Change it in `.env` and restart.                                         |
+
+## Environment variable reference
+
+All settings are environment variables in the `.env` file next to `docker-compose.prod.yml`. After changing `.env`, restart the app: `docker compose -f docker-compose.prod.yml up -d`.
+
+### App
+
+| Variable   | Required | Default           | Example                                   | What it does                                                                                                                                                                      |
+| ---------- | -------- | ----------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BASE_URL` | yes      | –                 | `https://furniture.example.metropolia.fi` | The public address of the app. QR labels point here, emails link here, and the app accepts form submissions only from this address. Set the final address before printing labels. |
+| `TZ`       | no       | `Europe/Helsinki` | `Europe/Helsinki`                         | Time zone for the times in emails, "today" in lists, dates in CSV reports and the year in asset codes.                                                                            |
+| `NODE_ENV` | no       | `development`     | `production`                              | Set to `production` by `docker-compose.prod.yml`; the value in `.env` is not used there.                                                                                          |
+| `PORT`     | no       | `3000`            | `3000`                                    | Set to `3000` inside the container by `docker-compose.prod.yml`. To use another port on the server, change `ports` in that file instead.                                          |
+
+### Database
+
+| Variable            | Required | Default | Example                                        | What it does                                                                                                                                                                                        |
+| ------------------- | -------- | ------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD` | yes      | –       | output of `openssl rand -hex 24`               | Password of the database. Read only by `docker-compose.prod.yml`, which also builds `DATABASE_URL` from it. Use letters and digits only. The database keeps the password it got on its first start. |
+| `DATABASE_URL`      | no       | –       | `postgresql://mf:…@db:5432/managing_furniture` | Set by `docker-compose.prod.yml` from `POSTGRES_PASSWORD`; the value in `.env` is not used there.                                                                                                   |
+
+### Login
+
+| Variable               | Required | Default | Example                          | What it does                                                                                                                                                                 |
+| ---------------------- | -------- | ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_SECRET`       | yes      | –       | output of `openssl rand -hex 32` | Signs the login cookie. At least 32 characters. Changing it logs everyone out.                                                                                               |
+| `ALLOWED_EMAIL_DOMAIN` | yes      | –       | `metropolia.fi`                  | Only email addresses ending with `@` and this domain can log in. Without the `@`.                                                                                            |
+| `INITIAL_ADMIN_EMAIL`  | yes      | –       | `first.admin@metropolia.fi`      | This user becomes an admin on the first start (or first login). Must end with `@` + `ALLOWED_EMAIL_DOMAIN`. Other admins are added later in the app.                         |
+| `OTP_DELIVERY`         | no       | `email` | `email`                          | How the one-time login code is delivered. Keep `email`. `screen` shows the code on the page and is for demos only; the app refuses to start with it on a Metropolia address. |
+
+### Email
+
+| Variable                            | Required                    | Default   | Example                                                 | What it does                                                                                         |
+| ----------------------------------- | --------------------------- | --------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `MAIL_TRANSPORT`                    | yes for a real installation | `mailpit` | `smtp`                                                  | How email is sent. Use `smtp`. `mailpit` is a local test inbox and `mailgun` is for the demo server. |
+| `MAIL_FROM`                         | yes                         | –         | `Metropolia Furniture <no-reply@example.metropolia.fi>` | Sender of all emails. Use quotes in `.env` if the value has spaces.                                  |
+| `SMTP_HOST`                         | yes with `smtp`             | –         | `smtp.example.metropolia.fi`                            | The SMTP server.                                                                                     |
+| `SMTP_PORT`                         | no                          | `587`     | `587`                                                   | `465` uses TLS from the start; other ports switch to TLS if the server offers it.                    |
+| `SMTP_USER`                         | no                          | –         | `furniture-app`                                         | User name, if the SMTP server needs a login. Leave empty if not.                                     |
+| `SMTP_PASS`                         | no                          | –         | –                                                       | Password for `SMTP_USER`.                                                                            |
+| `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` | no                          | –         | –                                                       | Only for `MAIL_TRANSPORT=mailgun` (the demo server). Leave empty.                                    |
+
+If a required value is missing or wrong, the app does not start. `docker compose -f docker-compose.prod.yml logs app` shows `Invalid environment variables` with the names to fix (never their values).

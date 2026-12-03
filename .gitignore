@@ -29,3 +29,6 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Database backups (they contain personal data, see docs/INSTALL.md)
+*.dump

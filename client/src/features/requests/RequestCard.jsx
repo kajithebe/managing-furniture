@@ -4,7 +4,7 @@ import Badge from '../../components/ui/Badge.jsx';
 import Card from '../../components/ui/Card.jsx';
 import Table from '../../components/ui/Table.jsx';
 import DeclineDialog from './DeclineDialog.jsx';
-import { formatClock, formatWaitingFor } from './format.js';
+import { formatDateTime, formatWaitingFor } from './format.js';
 
 const linkButton =
   'font-semibold text-brand disabled:cursor-not-allowed disabled:text-muted ' +
@@ -27,7 +27,8 @@ export default function RequestCard({ request, onDecided, onConflict }) {
   // The item whose Decline pop-up (P10) is open, or null.
   const [declining, setDeclining] = useState(null);
 
-  const until = formatClock(request.dueAt);
+  // Date and time ("4 Dec 2026, 14:00"), so a request that waits overnight is not read as due today.
+  const until = formatDateTime(request.dueAt);
   const titleId = `request-${request.id}-title`;
   const route = (item) => `${item.fromRoom?.name ?? '—'} → ${request.toRoom.name}`;
 
@@ -66,7 +67,7 @@ export default function RequestCard({ request, onDecided, onConflict }) {
     `to ${request.toRoom.name}`,
     `until ${until}`,
     request.reason,
-    `sent ${formatClock(request.createdAt)}`,
+    `sent ${formatDateTime(request.createdAt)}`,
   ].join(' · ');
 
   const columns = [
@@ -77,7 +78,11 @@ export default function RequestCard({ request, onDecided, onConflict }) {
       header: 'From → To',
       render: (item) => <span className="whitespace-nowrap">{route(item)}</span>,
     },
-    { key: 'until', header: 'Until', render: () => until },
+    {
+      key: 'until',
+      header: 'Until',
+      render: () => <span className="whitespace-nowrap">{until}</span>,
+    },
     { key: 'waitingFor', header: 'Waiting for', render: () => formatWaitingFor(request.createdAt) },
     {
       key: 'actions',

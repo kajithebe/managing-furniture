@@ -1,5 +1,5 @@
-import { formatClock } from '../requests/format.js';
 import DashboardPanel, { ItemName } from './DashboardPanel.jsx';
+import { formatDayClock } from './format.js';
 import SortableTable from './SortableTable.jsx';
 import { byBorrower, byItem, byTime } from './sortValues.js';
 
@@ -23,7 +23,8 @@ const columns = [
     key: 'until',
     header: 'Until',
     sortValue: (row) => byTime(row.dueAt),
-    render: (row) => formatClock(row.dueAt),
+    // Date and time ("4 Dec, 14:00"), so a request that waits overnight is not read as due today.
+    render: (row) => <span className="whitespace-nowrap">{formatDayClock(row.dueAt)}</span>,
   },
 ];
 

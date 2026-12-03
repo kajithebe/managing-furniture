@@ -257,3 +257,68 @@ Log in with the admin account. Settings is at `/admin/settings/rules`, `/categor
 | AD-37 | Open loans stay | Deactivate a user with an open loan | "Their 1 open loan stays visible to moderators."; the loan still shows on M3 / M4 | | |
 | AD-38 | Reactivate | Reactivate the user | Can log in again | | |
 | AD-39 | Never deleted | Look for a delete button | No delete anywhere | | |
+
+---
+
+## 4. Accessibility
+
+Tools: Chrome DevTools → **Lighthouse** (Accessibility only) and the **Inspect** tool; iPhone VoiceOver for a short check.
+
+| ID | Test | Steps | Expected | iPhone | Android | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AC-01 | Touch targets | Phone screens S1–S12: check buttons, links, list rows, the scanner close button | Every tap target at least 44 × 44 px (Inspect → size) | | | – | |
+| AC-02 | Labels | Lighthouse on login, borrow form, item form, settings | Every input has a visible label; no "Form elements do not have associated labels" | | | | |
+| AC-03 | Keyboard | Desktop: use only Tab, Shift+Tab, Enter, Space, Esc on Dashboard, Requests, Items form, Settings, Users | Every action reachable; focus always visible; order follows the page | – | – | | |
+| AC-04 | Pop-ups | Open P9, P11, P12, P17 and an + Add new pop-up with the keyboard | Focus moves into the pop-up and stays there; Esc closes it; focus returns to the button | – | – | | |
+| AC-05 | Contrast | Lighthouse on Dashboard, My loans, Item page, Reports | No contrast failures (text 4.5:1, large text 3:1); badges readable | | | | |
+| AC-06 | Lighthouse score | Run Lighthouse Accessibility on the 6 main pages, write the scores in Notes | Score 90 or more on each page | | | | |
+| AC-07 | Zoom | Desktop at 200 % zoom; phone with large text | Nothing cut off or overlapping; tables scroll | | | | |
+| AC-08 | Screen reader | VoiceOver on S1 login and S3 item page | Buttons and fields read with their names; status badges read as text | | – | – | |
+| AC-09 | Not only colour | Status badges, Returned ✓, error boxes | Meaning also shown in text or an icon, not only by colour | | | | |
+
+## 5. Security
+
+Run on the demo. API checks: open the address in the browser, or use DevTools → Console / Network.
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| SE-01 | No session → 401 | Private window: open `/api/items` and `/api/loans/mine` | 401 `NOT_LOGGED_IN` "Please log in." | | |
+| SE-02 | Student on moderator API → 403 | Logged in as student: open `/api/moderator/dashboard`, `/api/reports/inventory` | 403 `FORBIDDEN` | | |
+| SE-03 | Moderator on admin API → 403 | Logged in as moderator: open `/api/admin/users`, `/api/admin/settings` | 403 `FORBIDDEN` | | |
+| SE-04 | Other user's loan | Student B: open `/return/<loan id of student A>` and try to return | "Not found." (404); nothing changes | | |
+| SE-05 | Borrower data hidden | Student opens an item that someone else has on loan; check `/api/items/<code>` in Network | No borrower name or email in the reply | | |
+| SE-06 | Script text shows as text | Put `<script>alert(1)</script>` and `<img src=x onerror=alert(1)>` in: borrow reason, decline note, mark-returned note, item notes, own name | Shown as plain text on S7, M2, M3, M4, item history, dashboard Recent activity; **no alert box** | | |
+| SE-07 | Script text in emails | Decline with the script note from SE-06; open email 2 | Note shown as plain text in the email | | |
+| SE-08 | CSV injection | Item names `=HYPERLINK("http://example.com","x")`, `+1+1`, `-2+3`, `@SUM(1)`; download the Inventory CSV, open in Excel | Cells show the text with a leading `'`; no formula runs, no link | | |
+| SE-09 | Login limits | Covered by ST-04 (5 wrong codes) and ST-07 (3 codes per 15 min) | As in ST-04 and ST-07 | | |
+| SE-10 | Security headers | DevTools → Network → the page request → Response headers | `content-security-policy`, `strict-transport-security`, `x-content-type-options: nosniff` present; **no** `x-powered-by` | | |
+| SE-11 | Session cookie | DevTools → Application → Cookies | `mf_session` is HttpOnly, Secure, SameSite Lax; not readable with `document.cookie` | | |
+| SE-12 | Other origin (CSRF) | On another website, in the Console: `fetch('https://managing-furniture.onrender.com/api/auth/me', { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{"name":"x"}' })` | Refused (403 `ORIGIN_NOT_ALLOWED` or blocked); name unchanged | | |
+| SE-13 | No stack traces | Open `/api/items/%E0` and `/api/loans/abc/return` | Only `error.code` and `message`; no file paths or stack | | |
+| SE-14 | Room links not guessable | Look at a door label link | `/r/<16 random characters>`, never the room name | | |
+| SE-15 | npm audit | `cd server && npm audit --omit=dev --audit-level=high`, then the same in `client` | "found 0 vulnerabilities" (high or critical) in both; paste the result in Notes | | |
+
+---
+
+## 6. Bugs found
+
+One row per bug. The bug card / issue holds the steps, screenshots and discussion; this table is the overview for the release.
+
+Severity: **High** = a main path does not work or a security rule is broken (fix before release) · **Medium** = works, but wrong or confusing · **Low** = wording or small layout.
+
+| Bug | Test ID | Summary | Severity | Owner | Fix branch / PR | Status | Re-tested |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | |
+
+## 7. Summary
+
+| Section | Tests | Passed | Failed | Not run |
+| --- | --- | --- | --- | --- |
+| 1. Student | 37 | | | |
+| 2. Moderator | 56 | | | |
+| 3. Admin | 39 | | | |
+| 4. Accessibility | 9 | | | |
+| 5. Security | 15 | | | |
+| **Total** | **156** | | | |
+
+Tested by: Md Allam, with Kaji Thebe, Miraj Shrestha, Abhinav Gautam · Devices: … · Date: …

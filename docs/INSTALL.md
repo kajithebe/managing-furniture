@@ -10,6 +10,9 @@ For administrators who install and run the app on a server. Last verified with v
 - [Update to a new version](#update-to-a-new-version)
 - [Back up the database](#back-up-the-database)
 - [Restore the database from a backup](#restore-the-database-from-a-backup)
+- [Change the database password](#change-the-database-password)
+- [If something goes wrong](#if-something-goes-wrong)
+- [Known limitations](#known-limitations)
 
 ## Requirements
 
@@ -145,12 +148,12 @@ All settings are environment variables in the `.env` file next to `docker-compos
 
 ### Login
 
-| Variable               | Required | Default | Example                          | What it does                                                                                                                                                                 |
-| ---------------------- | -------- | ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SESSION_SECRET`       | yes      | –       | output of `openssl rand -hex 32` | Signs the login cookie. At least 32 characters. Changing it logs everyone out.                                                                                               |
-| `ALLOWED_EMAIL_DOMAIN` | yes      | –       | `metropolia.fi`                  | Only email addresses ending with `@` and this domain can log in. Without the `@`.                                                                                            |
-| `INITIAL_ADMIN_EMAIL`  | yes      | –       | `first.admin@metropolia.fi`      | This user becomes an admin on the first start (or first login). Must end with `@` + `ALLOWED_EMAIL_DOMAIN`. Other admins are added later in the app.                         |
-| `OTP_DELIVERY`         | no       | `email` | `email`                          | How the one-time login code is delivered. Keep `email`. `screen` shows the code on the page and is for demos only; the app refuses to start with it on a Metropolia address. |
+| Variable               | Required | Default | Example                          | What it does                                                                                                                                                                                                     |
+| ---------------------- | -------- | ------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SESSION_SECRET`       | yes      | –       | output of `openssl rand -hex 32` | Signs the login cookie. At least 32 characters. Changing it logs everyone out.                                                                                                                                   |
+| `ALLOWED_EMAIL_DOMAIN` | yes      | –       | `metropolia.fi`                  | Only email addresses ending with `@` and this domain can log in. Without the `@`.                                                                                                                                |
+| `INITIAL_ADMIN_EMAIL`  | yes      | –       | `first.admin@metropolia.fi`      | Becomes an admin on start or first login, but only while the app has no admin. Once an admin exists, changing it has no effect: admins add other admins under Users. Must end with `@` + `ALLOWED_EMAIL_DOMAIN`. |
+| `OTP_DELIVERY`         | no       | `email` | `email`                          | How the one-time login code is delivered. Keep `email`. `screen` shows the code on the page and is for demos only; the app refuses to start with it on a Metropolia address.                                     |
 
 ### Email
 
@@ -258,3 +261,66 @@ If a required value is missing or wrong, the app does not start. `docker compose
 **Expected result:** after one minute both containers are `healthy`, and the app shows the data from the backup. If the backup is from an older version, the app updates the database structure when it starts.
 
 **If it fails:** if `pg_restore` prints errors, run `docker compose -f docker-compose.prod.yml logs db` and check that the file is a backup made with the commands above (`--format=custom`).
+
+## Change the database password
+
+**Purpose:** give the database a new password.
+
+**Before you start:** the database keeps the password it got on its first start. Changing only `POSTGRES_PASSWORD` in `.env` does not change it: the app then cannot connect and keeps restarting. Change it in the database first, then in `.env`.
+
+1. Create a new password (letters and digits only):
+
+   ```sh
+   openssl rand -hex 24
+   ```
+
+2. Set it in the database. Replace `NEW_PASSWORD` with the new password:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml exec db psql -U mf -d managing_furniture -c "ALTER USER mf PASSWORD 'NEW_PASSWORD';"
+   ```
+
+3. Put the same password in `.env` as `POSTGRES_PASSWORD`.
+4. Restart the app with the new value:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+
+**Expected result:** after one minute both containers are `healthy`.
+
+**If it fails:** if the app keeps restarting, the two passwords differ. Put the old password back in `.env`, run step 4, and start again from step 1.
+
+## If something goes wrong
+
+First, look at the state and the logs:
+
+```sh
+docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml logs app
+docker compose -f docker-compose.prod.yml logs db
+```
+
+The logs never show login codes, passwords or email contents.
+
+| What you see                                                              | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app` is `unhealthy` or keeps restarting                                  | Read `logs app`. `Invalid environment variables` lists what to fix in `.env`. A database error after changing `POSTGRES_PASSWORD` means the database still has the old password: see [Change the database password](#change-the-database-password).                                                                                                                                                                                                                            |
+| Nobody gets login codes or other emails                                   | Check `MAIL_TRANSPORT=smtp` and the `SMTP_…` values. Look for mail errors in `logs app`. Restart after changing `.env`.                                                                                                                                                                                                                                                                                                                                                        |
+| "Use your @metropolia.fi address" for a correct address                   | Check `ALLOWED_EMAIL_DOMAIN` in `.env`.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| The first admin was set to a wrong address                                | Changing `INITIAL_ADMIN_EMAIL` has no effect once an admin exists. Make the right person an admin in the database (replace the address), then that person deactivates the wrong user under Users: `docker compose -f docker-compose.prod.yml exec db psql -U mf -d managing_furniture -c "UPDATE \"User\" SET role = 'ADMIN', active = true WHERE email = 'right.person@metropolia.fi';"` If the right person has never logged in, they log in once first, so the user exists. |
+| The camera does not open on a phone                                       | The app must be opened over `https://`. In the phone's browser settings, allow camera access for the site.                                                                                                                                                                                                                                                                                                                                                                     |
+| A scanned label opens a wrong or old address                              | `BASE_URL` was changed after the labels were printed. Print the item and room labels again.                                                                                                                                                                                                                                                                                                                                                                                    |
+| Reminder or "not yet returned" emails come twice, or the app works slowly | Run only one `app` container. The email job runs inside the app, every 5 minutes.                                                                                                                                                                                                                                                                                                                                                                                              |
+| Everything else                                                           | Restart both containers: `docker compose -f docker-compose.prod.yml restart`. If the problem stays, report it as an [issue in the GitHub repository](https://github.com/kajithebe/managing-furniture/issues) with the steps and the error from the logs (remove any personal data).                                                                                                                                                                                            |
+
+## Known limitations
+
+- **One app container only.** The reminder and "not yet returned" emails are sent by a job inside the app. Do not run more than one `app` container.
+- **One HTTPS proxy.** The app trusts exactly one proxy in front of it for the client address. With more proxies in a row, login attempts are limited per proxy address instead of per user.
+- **`BASE_URL` is printed on the labels.** Changing the address later means printing every label again.
+- **No automatic backups.** Back up with the commands in [Back up the database](#back-up-the-database), scheduled with your server's own tools if needed.
+- **The healthcheck checks only the app.** `healthy` means the app answers; the database has its own healthcheck in `docker compose ps`.
+- **Login needs working email.** Users log in only with a one-time code sent by email; there are no passwords and no Metropolia single sign-on.
+- **The build needs internet access** to download Node.js packages and Docker images.
+- **The server size is an estimate.** The app has not been measured under load.

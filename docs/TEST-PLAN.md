@@ -7,7 +7,7 @@ Build tested: `dev` at commit `7949b6f` (3 Dec 2026). Update this line when re-t
 
 ## How to use this plan
 
-- Run each test on the devices in its columns. Phone tests: **iPhone** (Safari) and **Android** (Chrome). Moderator and admin tests: **Desktop** (Chrome; Firefox or Safari where noted).
+- Student tests: run all of them on the **iPhone** (Safari). On **Android** (Chrome, a teammate's phone) run only ST-02, ST-13, ST-16, ST-28 and ST-35, because the camera works differently there; the other Android cells are `–`. Moderator and admin tests: **Desktop** (Chrome; Firefox or Safari where noted).
 - Write the result in the device column:
   - `✅` passed
   - `❌ #12` failed; the bug is Trello card / GitHub issue #12
@@ -38,58 +38,58 @@ Build tested: `dev` at commit `7949b6f` (3 Dec 2026). Update this line when re-t
 
 | ID | Test | Steps | Expected | iPhone | Android | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ST-01 | Wrong email domain | Open the app, type an address from another domain, Send code | "Use your @metropolia.fi address" (demo: gmail.com) | | | |
+| ST-01 | Wrong email domain | Open the app, type an address from another domain, Send code | "Use your @metropolia.fi address" (demo: gmail.com) | | – | |
 | ST-02 | Login with code | Type the student email, Send code, open the email, type the 6-digit code | Email 1 arrives from "Metropolia Furniture"; app opens **My loans** | | | |
-| ST-03 | Wrong code | Type a wrong code | "Wrong code. 3 tries left." The count goes down on each try | | | |
-| ST-04 | Five wrong codes | Type a wrong code 5 times, then the right one | Code no longer works: "This code has expired. Send a new code." | | | |
-| ST-05 | Expired code | Wait more than 10 min, then type the code | "This code has expired. Send a new code." | | | |
-| ST-06 | Resend / use another email | On the code screen, use Resend, then "use another email" | A new code arrives and the old one is refused; back to the email screen | | | |
-| ST-07 | Too many codes | Request a code 4 times within 15 min | 4th: "Too many codes requested. Try again in 15 minutes." | | | |
-| ST-08 | Scan before login | Logged out, scan an item label with the phone camera | Login opens; after the code, the **item page** of that item opens (not My loans) | | | |
-| ST-09 | Profile | Profile → change name → Save; Log out | New name shown in the app; Log out goes to the login screen | | | |
+| ST-03 | Wrong code | Type a wrong code | "Wrong code. 3 tries left." The count goes down on each try | | – | |
+| ST-04 | Five wrong codes | Type a wrong code 5 times, then the right one | Code no longer works: "This code has expired. Send a new code." | | – | |
+| ST-05 | Expired code | Wait more than 10 min, then type the code | "This code has expired. Send a new code." | | – | |
+| ST-06 | Resend / use another email | On the code screen, use Resend, then "use another email" | A new code arrives and the old one is refused; back to the email screen | | – | |
+| ST-07 | Too many codes | Request a code 4 times within 15 min | 4th: "Too many codes requested. Try again in 15 minutes." | | – | |
+| ST-08 | Scan before login | Logged out, scan an item label with the phone camera | Login opens; after the code, the **item page** of that item opens (not My loans) | | – | |
+| ST-09 | Profile | Profile → change name → Save; Log out | New name shown in the app; Log out goes to the login screen | | – | |
 
 ### 1.2 Item page and borrowing (S3, S4, S5, S6)
 
 | ID | Test | Steps | Expected | iPhone | Android | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ST-10 | Item page | Scan a chair label | Code, category, brand, colour, wheels, home room, now in, approval rule; **no photo** | | | |
-| ST-11 | Needs repair item | Scan the Needs repair chair | Warning shown; Borrow still possible | | | |
-| ST-12 | Broken item | Scan the Broken chair | "This item can't be borrowed right now (Broken)"; no Borrow | | | |
+| ST-10 | Item page | Scan a chair label | Code, category, brand, colour, wheels, home room, now in, approval rule; **no photo** | | – | |
+| ST-11 | Needs repair item | Scan the Needs repair chair | Warning shown; Borrow still possible | | – | |
+| ST-12 | Broken item | Scan the Broken chair | "This item can't be borrowed right now (Broken)"; no Borrow | | – | |
 | ST-13 | Add items to the request | Borrow → + Add item → scan 2 more chairs and the table | Chairs tagged *auto-approved*, table *needs approval* | | | |
-| ST-14 | Type the code instead | + Add item → Type the code instead → `MP-99999` | "We couldn't find item MP-99999. Check the code on the sticker." | | | |
-| ST-15 | Until-time limit | Open the until-time list | Only future times up to the longest loan time (4 h); "Longest allowed" shown | | | |
+| ST-14 | Type the code instead | + Add item → Type the code instead → `MP-99999` | "We couldn't find item MP-99999. Check the code on the sticker." | | – | |
+| ST-15 | Until-time limit | Open the until-time list | Only future times up to the longest loan time (4 h); "Longest allowed" shown | | – | |
 | ST-16 | Send a request | Room D751, until-time, reason → Send | **Request sent** (S6): "3 approved", "1 waiting"; chairs now in D751 | | | |
-| ST-17 | Item borrowed meanwhile | Two phones add the same chair; phone A sends, then phone B sends | Phone B: "One item was borrowed by someone else meanwhile: MP-…", request not sent | | | |
-| ST-18 | Camera denied | Deny camera access in the browser, open + Add item | Clear message; "Type the code instead" still works | | | |
+| ST-17 | Item borrowed meanwhile | Two phones add the same chair; phone A sends, then phone B sends | Phone B: "One item was borrowed by someone else meanwhile: MP-…", request not sent | | – | |
+| ST-18 | Camera denied | Deny camera access in the browser, open + Add item | Clear message; "Type the code instead" still works | | – | |
 
 ### 1.3 My loans (S7)
 
 | ID | Test | Steps | Expected | iPhone | Android | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ST-19 | Empty state | Log in as a student with no loans | Empty state + **Scan an item** button | | | |
-| ST-20 | Open and closed loans | After ST-16 | Open loans first (per item: status, due time, home room), then the last 5 closed | | | |
-| ST-21 | Scan an item button | Tap **Scan an item** | In-app scanner opens; scanning a label opens its item page | | | |
-| ST-22 | Return items button | Look at the loan cards | **Return items** on a loan with Approved or Not yet returned items; not on a loan with only waiting items | | | |
-| ST-23 | Decision email | Moderator approves / declines the table (see moderator tests) | Email 2 arrives; My loans shows the new status; a decline leaves the chairs approved | | | |
+| ST-19 | Empty state | Log in as a student with no loans | Empty state + **Scan an item** button | | – | |
+| ST-20 | Open and closed loans | After ST-16 | Open loans first (per item: status, due time, home room), then the last 5 closed | | – | |
+| ST-21 | Scan an item button | Tap **Scan an item** | In-app scanner opens; scanning a label opens its item page | | – | |
+| ST-22 | Return items button | Look at the loan cards | **Return items** on a loan with Approved or Not yet returned items; not on a loan with only waiting items | | – | |
+| ST-23 | Decision email | Moderator approves / declines the table (see moderator tests) | Email 2 arrives; My loans shows the new status; a decline leaves the chairs approved | | – | |
 
 ### 1.4 Returning (S8, S9, S10, S12)
 
 | ID | Test | Steps | Expected | iPhone | Android | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| ST-24 | Room must be scanned | My loans → Return items | Step 1 is the room scanner; **no** "Type the room instead" link and no Room field | | | |
-| ST-25 | Camera denied on step 1 | Deny the camera, open Return items | "! Allow camera access in your browser to scan the room's QR sticker." and no Room field | | | |
-| ST-26 | Item label instead of door label | Step 1: scan a chair label | "This QR code isn't a room label." | | | |
-| ST-27 | Wrong room | Step 1: scan the D751 door label | "This is D751. These items belong in D569." | | | |
+| ST-24 | Room must be scanned | My loans → Return items | Step 1 is the room scanner; **no** "Type the room instead" link and no Room field | | – | |
+| ST-25 | Camera denied on step 1 | Deny the camera, open Return items | "! Allow camera access in your browser to scan the room's QR sticker." and no Room field | | – | |
+| ST-26 | Item label instead of door label | Step 1: scan a chair label | "This QR code isn't a room label." | | – | |
+| ST-27 | Wrong room | Step 1: scan the D751 door label | "This is D751. These items belong in D569." | | – | |
 | ST-28 | Right room, scan items | Scan the D569 door label, then 2 chairs | "In room D569 ✓"; each chair ticked "Returned ✓" (grey badge); "2 of 4 scanned" | | | |
-| ST-29 | Item not in this loan | On step 2, scan a chair that is not in the loan | "MP-… is not part of this loan" | | | |
-| ST-30 | Item with another home room | Borrow the D501 chair with D569 chairs; return in D569 and scan it | "MP-… belongs in D501, not D569" | | | |
-| ST-31 | Type the code on step 2 | Type the code instead → a chair of the loan | Ticked, same as a scan | | | |
-| ST-32 | Partial return | Finish with one chair still out | S10 partly returned; the loan stays open on My loans | | | |
-| ST-33 | Full return | Return the last items | S10: all items are back, "Thank you!"; loan moves to closed | | | |
-| ST-34 | Finish with nothing scanned | Return items → scan room → Finish anyway with 0 items | Back to My loans, nothing changed | | | |
+| ST-29 | Item not in this loan | On step 2, scan a chair that is not in the loan | "MP-… is not part of this loan" | | – | |
+| ST-30 | Item with another home room | Borrow the D501 chair with D569 chairs; return in D569 and scan it | "MP-… belongs in D501, not D569" | | – | |
+| ST-31 | Type the code on step 2 | Type the code instead → a chair of the loan | Ticked, same as a scan | | – | |
+| ST-32 | Partial return | Finish with one chair still out | S10 partly returned; the loan stays open on My loans | | – | |
+| ST-33 | Full return | Return the last items | S10: all items are back, "Thank you!"; loan moves to closed | | – | |
+| ST-34 | Finish with nothing scanned | Return items → scan room → Finish anyway with 0 items | Back to My loans, nothing changed | | – | |
 | ST-35 | Room page with a matching loan | Phone camera (not the app) → scan the D569 door label while a D569 item is out | Title "Room D569 · Karaportti · Building D", "You have items to return to D569." + **Return items to this room**; the button skips step 1 | | | |
-| ST-36 | Room page without a loan | Scan the D751 door label with nothing to return there | "To borrow, scan the sticker on the furniture itself."; no button | | | |
-| ST-37 | Unknown room link | Open `/r/abc123` | "Room not found." | | | |
+| ST-36 | Room page without a loan | Scan the D751 door label with nothing to return there | "To borrow, scan the sticker on the furniture itself."; no button | | – | |
+| ST-37 | Unknown room link | Open `/r/abc123` | "Room not found." | | – | |
 
 ---
 
@@ -282,7 +282,7 @@ Run on the demo. API checks: open the address in the browser, or use DevTools �
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| SE-01 | No session → 401 | Private window: open `/api/items` and `/api/loans/mine` | 401 `NOT_LOGGED_IN` "Please log in." | | |
+| SE-01 | No session → 401 | Private window: open `/api/items` and `/api/loans/mine` | 401 `NOT_LOGGED_IN` "Please log in." | ✅ | 3 Dec: 401 "Please log in." on all four |
 | SE-02 | Student on moderator API → 403 | Logged in as student: open `/api/moderator/dashboard`, `/api/reports/inventory` | 403 `FORBIDDEN` | | |
 | SE-03 | Moderator on admin API → 403 | Logged in as moderator: open `/api/admin/users`, `/api/admin/settings` | 403 `FORBIDDEN` | | |
 | SE-04 | Other user's loan | Student B: open `/return/<loan id of student A>` and try to return | "Not found." (404); nothing changes | | |
@@ -291,12 +291,12 @@ Run on the demo. API checks: open the address in the browser, or use DevTools �
 | SE-07 | Script text in emails | Decline with the script note from SE-06; open email 2 | Note shown as plain text in the email | | |
 | SE-08 | CSV injection | Item names `=HYPERLINK("http://example.com","x")`, `+1+1`, `-2+3`, `@SUM(1)`; download the Inventory CSV, open in Excel | Cells show the text with a leading `'`; no formula runs, no link | | |
 | SE-09 | Login limits | Covered by ST-04 (5 wrong codes) and ST-07 (3 codes per 15 min) | As in ST-04 and ST-07 | | |
-| SE-10 | Security headers | DevTools → Network → the page request → Response headers | `content-security-policy`, `strict-transport-security`, `x-content-type-options: nosniff` present; **no** `x-powered-by` | | |
+| SE-10 | Security headers | DevTools → Network → the page request → Response headers | `content-security-policy`, `strict-transport-security`, `x-content-type-options: nosniff` present; **no** `x-powered-by` | ✅ | 3 Dec: CSP, HSTS, nosniff present; no x-powered-by |
 | SE-11 | Session cookie | DevTools → Application → Cookies | `mf_session` is HttpOnly, Secure, SameSite Lax; not readable with `document.cookie` | | |
 | SE-12 | Other origin (CSRF) | On another website, in the Console: `fetch('https://managing-furniture.onrender.com/api/auth/me', { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{"name":"x"}' })` | Refused (403 `ORIGIN_NOT_ALLOWED` or blocked); name unchanged | | |
-| SE-13 | No stack traces | Open `/api/items/%E0` and `/api/loans/abc/return` | Only `error.code` and `message`; no file paths or stack | | |
+| SE-13 | No stack traces | Open `/api/items/%E0` and `/api/loans/abc/return` | Only `error.code` and `message`; no file paths or stack | ✅ | 3 Dec: no stack traces; but `/api/items/%E0` gives 500 instead of 400 (bug 1) |
 | SE-14 | Room links not guessable | Look at a door label link | `/r/<16 random characters>`, never the room name | | |
-| SE-15 | npm audit | `cd server && npm audit --omit=dev --audit-level=high`, then the same in `client` | "found 0 vulnerabilities" (high or critical) in both; paste the result in Notes | | |
+| SE-15 | npm audit | `cd server && npm audit --omit=dev --audit-level=high`, then the same in `client` | "found 0 vulnerabilities" (high or critical) in both; paste the result in Notes | ✅ | 3 Dec, dev 7949b6f: 0 vulnerabilities in server and client |
 
 ---
 
@@ -308,7 +308,7 @@ Severity: **High** = a main path does not work or a security rule is broken (fix
 
 | Bug | Test ID | Summary | Severity | Owner | Fix branch / PR | Status | Re-tested |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | |
+| 1 | SE-13 | A broken item address (`/api/items/%E0`) returns 500 instead of 400; no data leaks | Low | Kaji | – | Open (add Trello card) | |
 
 ## 7. Summary
 

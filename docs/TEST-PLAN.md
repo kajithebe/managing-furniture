@@ -90,3 +90,72 @@ Build tested: `dev` at commit `7949b6f` (3 Dec 2026). Update this line when re-t
 | ST-35 | Room page with a matching loan | Phone camera (not the app) → scan the D569 door label while a D569 item is out | Title "Room D569 · Karaportti · Building D", "You have items to return to D569." + **Return items to this room**; the button skips step 1 | | | |
 | ST-36 | Room page without a loan | Scan the D751 door label with nothing to return there | "To borrow, scan the sticker on the furniture itself."; no button | | | |
 | ST-37 | Unknown room link | Open `/r/abc123` | "Room not found." | | | |
+
+---
+
+## 2. Moderator (desktop)
+
+Log in with the moderator account unless the test says otherwise. Results go in the Desktop column (Chrome); run the starred tests (★) in Firefox or Safari too and write it in Notes.
+
+### 2.1 Login, menu and access
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-01 | Staff home | Log in as moderator ★ | Opens the **Dashboard** (`/mod`), not My loans | | |
+| MD-02 | Side menu | Look at the menu | Dashboard, Requests, Not yet returned, Items, Reports; **no** Settings or Users; badge numbers on Requests and Not yet returned | | |
+| MD-03 | Admin page as moderator | Open `/admin/settings/loan-rules` | "You don't have access to this page" + "This page is only for admins." | | |
+| MD-04 | Moderator page as student | Student opens `/mod` on the phone | "You don't have access to this page" + "This page is only for moderators and admins." + Back to my loans | | |
+| MD-05 | Unknown page | Open `/mod/abc` | "Page not found" + Back to dashboard | | |
+| MD-06 | Profile | Menu → Profile → change name → Save | S11 form inside the desktop layout; the side menu stays | | |
+
+### 2.2 Dashboard (M1)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-07 | Tiles | Open the dashboard ★ | Waiting for approval, Not yet returned, On loan now, Total items; numbers match the Requests / Not yet returned badges | | |
+| MD-08 | Tile links | Click each tile | Goes to the right list, already filtered | | |
+| MD-09 | Waiting list | Make 6 waiting requests | Shows the 5 oldest: item, requester, target room, until; "See all requests →" | | |
+| MD-10 | Not yet returned list | With late items | The 5 longest late: item, borrower, due, last room | | |
+| MD-11 | Due back today | Borrow with an until-time today | Row shown, soonest first; click → loan detail (M3) | | |
+| MD-12 | Items by status | Compare with the Items list | Per category: available, on loan, needs repair, broken, in repair, disposed; click → Items list filtered | | |
+| MD-13 | Recent activity | Change an item to Needs repair with reason "Wobbly leg" | Shows at the top as a status change with the reason "Wobbly leg" (not `NEEDS_REPAIR: Wobbly leg`) | | |
+| MD-14 | Refresh | Borrow on a phone, then click Refresh | Numbers change; "Updated hh:mm" shows the new time | | |
+| MD-15 | Empty states | Fresh data, nothing waiting / due | "No requests waiting. Nice!", "Nothing is due back today." | | |
+| MD-16 | No campus filter | Look at the page | No campus filter anywhere | | |
+
+### 2.3 Requests (M2) and loan detail (M3)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-17 | Waiting list | After ST-16 | Table: item, requester, from → to, until, reason; oldest first; chairs shown as auto-approved info | | |
+| MD-18 | Approve | Approve the table (with a note) | Row leaves Waiting; badge −1; student gets email 2 | | |
+| MD-19 | Decline | New request with table + chairs; decline the table with a note | "The other items in this request stay approved."; chairs still approved on My loans | | |
+| MD-20 | Decided today | Open the Decided today tab | Approved and declined items with note, time, moderator; auto-approved items not listed | | |
+| MD-21 | Two moderators | Moderator and admin open the same waiting item; both approve | Second one gets an error, nothing changes twice | | |
+| MD-22 | Loan detail | Open a loan from Due back today | Breadcrumb "Requests / <borrower>"; borrower, reason, from → to, until; each item with status, decided by, returned at / method | | |
+| MD-23 | Row actions | On M3 | Approve / Decline on waiting rows, Mark returned on items still out, Email borrower **only** on Not yet returned rows; no buttons under the table | | |
+| MD-24 | Unknown loan | Open `/mod/loans/99999` | "Not found." | | |
+
+### 2.4 Reminders and Not yet returned (M4, emails 3–5)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-25 | Reminder email | Student borrows with until-time ~35 min away | Email 3 arrives about 30 min before the due time (up to 5 min late) | | |
+| MD-26 | Short loan, no reminder | Borrow with until-time 20 min away | No reminder; only the late email after the due time | | |
+| MD-27 | Becomes Not yet returned | Wait until the due time + 5 min | Item shows "Not yet returned" on My loans, M4 and the dashboard; email 4 arrives | | |
+| MD-28 | 24 h repeat | Keep one item late for 24 h (start it 4 Dec) | Email 5 arrives with the repeat wording; only once per 24 h | | |
+| MD-29 | List | Open Not yet returned ★ | Item, borrower, due, late by, last room, home room, last contacted; badge = total late; sort by every column | | |
+| MD-30 | Filters | Filter by category and room | "Showing 1–n of n" changes; the badge does not | | |
+| MD-31 | Email borrower | Row → Email borrower | P11 read-only preview "To: …"; Send email → Last contacted updates | | |
+| MD-32 | Mark returned | Row → Mark returned, note "Found in D751, moved back by caretaker" | "Mark Chair MP-… as returned to its home room D569?"; item leaves the list; current room = D569; student's loan closes when nothing is left | | |
+| MD-33 | Already returned | Student scans it back while P12 is open, then confirm | "This item is already returned" | | |
+
+### 2.5 Items (M5, M6, M7) and import
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-34 | Items list | Open Items ★ | Search by code, name or brand; filters category, room, status; 25 per page; Disposed hidden until "Show disposed items" | | |
+| MD-35 | Add one item | Items → Add: Chair, home room D569 | "Next code" shown; created item has exactly that code | | |
+| MD-36 | + Add new | In the form, Brand → + Add new "Testbrand" | Short code suggested and editable; on Save the new brand is **selected** and the other fields keep their values | | |
+| MD-37 | Duplicate name | + Add new Category "chair" | "Chair already exists" + button to use the existing one | | |
+| MD-38 | Wheels | Tick Has wheels, leave the number empty /

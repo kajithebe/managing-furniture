@@ -103,8 +103,8 @@ Log in with the moderator account unless the test says otherwise. Results go in 
 | --- | --- | --- | --- | --- | --- |
 | MD-01 | Staff home | Log in as moderator ★ | Opens the **Dashboard** (`/mod`), not My loans | ✅ | 3 Dec, team test + client demo |
 | MD-02 | Side menu | Look at the menu | Dashboard, Requests, Not yet returned, Items, Reports; **no** Settings or Users; badge numbers on Requests and Not yet returned | ✅ | 3 Dec, team test + client demo |
-| MD-03 | Admin page as moderator | Open `/admin/settings/rules` | "You don't have access to this page" + "This page is only for admins." | | |
-| MD-04 | Moderator page as student | Student opens `/mod` on the phone | "You don't have access to this page" + "This page is only for moderators and admins." + Back to my loans | | |
+| MD-03 | Admin page as moderator | Open `/admin/settings/rules` | "You don't have access to this page" + "This page is only for admins." | | Not run yet: no admin account; asked Kaji |
+| MD-04 | Moderator page as student | Student opens `/mod` on the phone | "You don't have access to this page" + "This page is only for moderators and admins." + Back to my loans | ✅ | 3 Dec, laptop, student account: "This page is only for moderators and admins." |
 | MD-05 | Unknown page | Open `/mod/abc` | "Page not found" + Back to dashboard | ✅ | 3 Dec, team test + client demo |
 | MD-06 | Profile | Menu → Profile → change name → Save | S11 form inside the desktop layout; the side menu stays | ✅ | 3 Dec, team test + client demo |
 
@@ -240,7 +240,7 @@ Log in with the admin account. Settings is at `/admin/settings/rules`, `/categor
 | AD-25 | New and old items | Add a chair at Karaportti; open an old item | New item gets `KAR-CHR-000nn` (number continues); old codes and labels unchanged | ✅ | 3 Dec, team test + client demo |
 | AD-26 | `/` separator | Save a format with separator `/`, add an item, print its label, scan it | Item page opens for the code with `/` | ✅ | 3 Dec, team test + client demo |
 | AD-27 | Reset to default | Reset to default → Save format → confirm | Back to `MP-00001` for new items | ✅ | 3 Dec, team test + client demo |
-| AD-28 | Unknown tab | Open `/admin/settings/abc` | "Page not found" (now shows "This tab is not built yet." → log as bug if so) | | |
+| AD-28 | Unknown tab | Open `/admin/settings/abc` | "Page not found" (now shows "This tab is not built yet." → log as bug if so) | | Not run yet: no admin account; asked Kaji |
 
 ### 3.5 Users (A2)
 

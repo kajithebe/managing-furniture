@@ -272,8 +272,8 @@ Tools: Chrome DevTools → **Lighthouse** (Accessibility only) and the **Inspect
 | AC-04 | Pop-ups | Open P9, P11, P12, P17 and an + Add new pop-up with the keyboard | Focus moves into the pop-up and stays there; Esc closes it; focus returns to the button | – | – | | |
 | AC-05 | Contrast | Lighthouse on Dashboard, My loans, Item page, Reports | No contrast failures (text 4.5:1, large text 3:1); badges readable | | | ✅ | 3 Dec: student pages pass; moderator pages not checked (no account) |
 | AC-06 | Lighthouse score | Run Lighthouse Accessibility on the 6 main pages, write the scores in Notes | Score 90 or more on each page | | | ✅ | 3 Dec: My loans 100, item page 100, borrow form 25/25 (snapshot); Dashboard, Items, Reports not run (no moderator account) |
-| AC-07 | Zoom | Desktop at 200 % zoom; phone with large text | Nothing cut off or overlapping; tables scroll | | | | |
-| AC-08 | Screen reader | VoiceOver on S1 login and S3 item page | Buttons and fields read with their names; status badges read as text | | – | – | |
+| AC-07 | Zoom | Desktop at 200 % zoom; phone with large text | Nothing cut off or overlapping; tables scroll | ✅ | – | | 3 Dec: largest iPhone text size, nothing cut off; desktop 200 % zoom not run |
+| AC-08 | Screen reader | VoiceOver on S1 login and S3 item page | Buttons and fields read with their names; status badges read as text | ✅ | – | – | 3 Dec: VoiceOver reads the login field and button |
 | AC-09 | Not only colour | Status badges, Returned ✓, error boxes | Meaning also shown in text or an icon, not only by colour | | | ✅ | 3 Dec: statuses shown as text (Approved, Not yet returned, ! Late since …), not only colour |
 
 ## 5. Security

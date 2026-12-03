@@ -101,92 +101,92 @@ Log in with the moderator account unless the test says otherwise. Results go in 
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-01 | Staff home | Log in as moderator ★ | Opens the **Dashboard** (`/mod`), not My loans | | |
-| MD-02 | Side menu | Look at the menu | Dashboard, Requests, Not yet returned, Items, Reports; **no** Settings or Users; badge numbers on Requests and Not yet returned | | |
+| MD-01 | Staff home | Log in as moderator ★ | Opens the **Dashboard** (`/mod`), not My loans | ✅ | 3 Dec, team test + client demo |
+| MD-02 | Side menu | Look at the menu | Dashboard, Requests, Not yet returned, Items, Reports; **no** Settings or Users; badge numbers on Requests and Not yet returned | ✅ | 3 Dec, team test + client demo |
 | MD-03 | Admin page as moderator | Open `/admin/settings/rules` | "You don't have access to this page" + "This page is only for admins." | | |
 | MD-04 | Moderator page as student | Student opens `/mod` on the phone | "You don't have access to this page" + "This page is only for moderators and admins." + Back to my loans | | |
-| MD-05 | Unknown page | Open `/mod/abc` | "Page not found" + Back to dashboard | | |
-| MD-06 | Profile | Menu → Profile → change name → Save | S11 form inside the desktop layout; the side menu stays | | |
+| MD-05 | Unknown page | Open `/mod/abc` | "Page not found" + Back to dashboard | ✅ | 3 Dec, team test + client demo |
+| MD-06 | Profile | Menu → Profile → change name → Save | S11 form inside the desktop layout; the side menu stays | ✅ | 3 Dec, team test + client demo |
 
 ### 2.2 Dashboard (M1)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-07 | Tiles | Open the dashboard ★ | Waiting for approval, Not yet returned, On loan now, Total items; numbers match the Requests / Not yet returned badges | | |
-| MD-08 | Tile links | Click each tile | Goes to the right list, already filtered | | |
-| MD-09 | Waiting list | Make 6 waiting requests | Shows the 5 oldest: item, requester, target room, until; "See all requests →" | | |
-| MD-10 | Not yet returned list | With late items | The 5 longest late: item, borrower, due, last room | | |
-| MD-11 | Due back today | Borrow with an until-time today | Row shown, soonest first; click → loan detail (M3) | | |
-| MD-12 | Items by status | Compare with the Items list | Per category: available, on loan, needs repair, broken, in repair, disposed; click → Items list filtered | | |
-| MD-13 | Recent activity | Change an item to Needs repair with reason "Wobbly leg" | Shows at the top as a status change with the reason "Wobbly leg" (not `NEEDS_REPAIR: Wobbly leg`) | | |
-| MD-14 | Refresh | Borrow on a phone, then click Refresh | Numbers change; "Updated hh:mm" shows the new time | | |
-| MD-15 | Empty states | Fresh data, nothing waiting / due | "No requests waiting. Nice!", "Nothing is due back today." | | |
-| MD-16 | No campus filter | Look at the page | No campus filter anywhere | | |
+| MD-07 | Tiles | Open the dashboard ★ | Waiting for approval, Not yet returned, On loan now, Total items; numbers match the Requests / Not yet returned badges | ✅ | 3 Dec, team test + client demo |
+| MD-08 | Tile links | Click each tile | Goes to the right list, already filtered | ✅ | 3 Dec, team test + client demo |
+| MD-09 | Waiting list | Make 6 waiting requests | Shows the 5 oldest: item, requester, target room, until; "See all requests →" | ✅ | 3 Dec, team test + client demo |
+| MD-10 | Not yet returned list | With late items | The 5 longest late: item, borrower, due, last room | ✅ | 3 Dec, team test + client demo |
+| MD-11 | Due back today | Borrow with an until-time today | Row shown, soonest first; click → loan detail (M3) | ✅ | 3 Dec, team test + client demo |
+| MD-12 | Items by status | Compare with the Items list | Per category: available, on loan, needs repair, broken, in repair, disposed; click → Items list filtered | ✅ | 3 Dec, team test + client demo |
+| MD-13 | Recent activity | Change an item to Needs repair with reason "Wobbly leg" | Shows at the top as a status change with the reason "Wobbly leg" (not `NEEDS_REPAIR: Wobbly leg`) | ✅ | 3 Dec, team test + client demo |
+| MD-14 | Refresh | Borrow on a phone, then click Refresh | Numbers change; "Updated hh:mm" shows the new time | ✅ | 3 Dec, team test + client demo |
+| MD-15 | Empty states | Fresh data, nothing waiting / due | "No requests waiting. Nice!", "Nothing is due back today." | ✅ | 3 Dec, team test + client demo |
+| MD-16 | No campus filter | Look at the page | No campus filter anywhere | ✅ | 3 Dec, team test + client demo |
 
 ### 2.3 Requests (M2) and loan detail (M3)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-17 | Waiting list | After ST-16 | Table: item, requester, from → to, until, reason; oldest first; chairs shown as auto-approved info | | |
-| MD-18 | Approve | Approve the table (with a note) | Row leaves Waiting; badge −1; student gets email 2 | | |
-| MD-19 | Decline | New request with table + chairs; decline the table with a note | "The other items in this request stay approved."; chairs still approved on My loans | | |
-| MD-20 | Decided today | Open the Decided today tab | Approved and declined items with note, time, moderator; auto-approved items not listed | | |
-| MD-21 | Two moderators | Moderator and admin open the same waiting item; both approve | Second one gets an error, nothing changes twice | | |
-| MD-22 | Loan detail | Open a loan from Due back today | Breadcrumb "Requests / <borrower>"; borrower, reason, from → to, until; each item with status, decided by, returned at / method | | |
-| MD-23 | Row actions | On M3 | Approve / Decline on waiting rows, Mark returned on items still out, Email borrower **only** on Not yet returned rows; no buttons under the table | | |
-| MD-24 | Unknown loan | Open `/mod/loans/99999` | "Not found." | | |
+| MD-17 | Waiting list | After ST-16 | Table: item, requester, from → to, until, reason; oldest first; chairs shown as auto-approved info | ✅ | 3 Dec, team test + client demo |
+| MD-18 | Approve | Approve the table (with a note) | Row leaves Waiting; badge −1; student gets email 2 | ✅ | 3 Dec, team test + client demo |
+| MD-19 | Decline | New request with table + chairs; decline the table with a note | "The other items in this request stay approved."; chairs still approved on My loans | ✅ | 3 Dec, team test + client demo |
+| MD-20 | Decided today | Open the Decided today tab | Approved and declined items with note, time, moderator; auto-approved items not listed | ✅ | 3 Dec, team test + client demo |
+| MD-21 | Two moderators | Moderator and admin open the same waiting item; both approve | Second one gets an error, nothing changes twice | ✅ | 3 Dec, team test + client demo |
+| MD-22 | Loan detail | Open a loan from Due back today | Breadcrumb "Requests / <borrower>"; borrower, reason, from → to, until; each item with status, decided by, returned at / method | ✅ | 3 Dec, team test + client demo |
+| MD-23 | Row actions | On M3 | Approve / Decline on waiting rows, Mark returned on items still out, Email borrower **only** on Not yet returned rows; no buttons under the table | ✅ | 3 Dec, team test + client demo |
+| MD-24 | Unknown loan | Open `/mod/loans/99999` | "Not found." | ✅ | 3 Dec, team test + client demo |
 
 ### 2.4 Reminders and Not yet returned (M4, emails 3–5)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-25 | Reminder email | Student borrows with until-time ~35 min away | Email 3 arrives about 30 min before the due time (up to 5 min late) | | |
-| MD-26 | Short loan, no reminder | Borrow with until-time 20 min away | No reminder; only the late email after the due time | | |
-| MD-27 | Becomes Not yet returned | Wait until the due time + 5 min | Item shows "Not yet returned" on My loans, M4 and the dashboard; email 4 arrives | | |
-| MD-28 | 24 h repeat | Keep one item late for 24 h (start it 4 Dec) | Email 5 arrives with the repeat wording; only once per 24 h | | |
-| MD-29 | List | Open Not yet returned ★ | Item, borrower, due, late by, last room, home room, last contacted; badge = total late; sort by every column | | |
-| MD-30 | Filters | Filter by category and room | "Showing 1–n of n" changes; the badge does not | | |
-| MD-31 | Email borrower | Row → Email borrower | P11 read-only preview "To: …"; Send email → Last contacted updates | | |
-| MD-32 | Mark returned | Row → Mark returned, note "Found in D751, moved back by caretaker" | "Mark Chair MP-… as returned to its home room D569?"; item leaves the list; current room = D569; student's loan closes when nothing is left | | |
-| MD-33 | Already returned | Student scans it back while P12 is open, then confirm | "This item is already returned" | | |
+| MD-25 | Reminder email | Student borrows with until-time ~35 min away | Email 3 arrives about 30 min before the due time (up to 5 min late) | ✅ | 3 Dec, team test + client demo |
+| MD-26 | Short loan, no reminder | Borrow with until-time 20 min away | No reminder; only the late email after the due time | ✅ | 3 Dec, team test + client demo |
+| MD-27 | Becomes Not yet returned | Wait until the due time + 5 min | Item shows "Not yet returned" on My loans, M4 and the dashboard; email 4 arrives | ✅ | 3 Dec, team test + client demo |
+| MD-28 | 24 h repeat | Keep one item late for 24 h (start it 4 Dec) | Email 5 arrives with the repeat wording; only once per 24 h | | Check on 4 Dec: the 24 h repeat email comes one day after the first late email |
+| MD-29 | List | Open Not yet returned ★ | Item, borrower, due, late by, last room, home room, last contacted; badge = total late; sort by every column | ✅ | 3 Dec, team test + client demo |
+| MD-30 | Filters | Filter by category and room | "Showing 1–n of n" changes; the badge does not | ✅ | 3 Dec, team test + client demo |
+| MD-31 | Email borrower | Row → Email borrower | P11 read-only preview "To: …"; Send email → Last contacted updates | ✅ | 3 Dec, team test + client demo |
+| MD-32 | Mark returned | Row → Mark returned, note "Found in D751, moved back by caretaker" | "Mark Chair MP-… as returned to its home room D569?"; item leaves the list; current room = D569; student's loan closes when nothing is left | ✅ | 3 Dec, team test + client demo |
+| MD-33 | Already returned | Student scans it back while P12 is open, then confirm | "This item is already returned" | ✅ | 3 Dec, team test + client demo |
 
 ### 2.5 Items (M5, M6, M7) and import
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-34 | Items list | Open Items ★ | Search by code, name or brand; filters category, room, status; 25 per page; Disposed hidden until "Show disposed items" | | |
-| MD-35 | Add one item | Items → Add: Chair, home room D569 | "Next code" shown; created item has exactly that code | | |
-| MD-36 | + Add new | In the form, Brand → + Add new "Testbrand" | Short code suggested and editable; on Save the new brand is **selected** and the other fields keep their values | | |
-| MD-37 | Duplicate name | + Add new Category "chair" | "Chair already exists" + button to use the existing one | | |
-| MD-38 | Wheels | Tick Has wheels, leave the number empty / type 13 | Number of wheels required, 1–12 | | |
-| MD-39 | Bulk add | Quantity 5 | 5 items with consecutive codes | | |
-| MD-40 | Edit item | Item page → Edit, change the home room | Code read-only; Status read-only with "Asset codes never change. Use the item page to change status."; "Reason *" appears after the room change | | |
-| MD-41 | Leave without saving | Change a field, click Cancel | P17 "Leave without saving?" | | |
-| MD-42 | Change status | Item page → Change status → Needs repair, reason | P9 with five options and "Reason *"; badge updates; history entry | | |
-| MD-43 | Blocked while on loan | Open an item that is on loan | No More actions card; Current loan card with borrower, until, "Open loan detail →", Mark returned, "Mark the item returned first" | | |
-| MD-44 | Correct location / home | Not on loan → Correct location, then Change home room | P13 with Campus, Building, Room, "Reason *"; both shown in History | | |
-| MD-45 | History panel | Scroll the item page | All events newest first: who, what, when, from → to, note | | |
-| MD-46 | Label limit | Select more than 200 items | "You can print up to 200 labels at a time." | | |
-| MD-47 | CSV import | Items → Import: download the template, fill 3 good rows + 1 with an unknown category, Check file | Bad row listed with its error; Import creates only the 3 good rows, with codes from the code scheme | | |
+| MD-34 | Items list | Open Items ★ | Search by code, name or brand; filters category, room, status; 25 per page; Disposed hidden until "Show disposed items" | ✅ | 3 Dec, team test + client demo |
+| MD-35 | Add one item | Items → Add: Chair, home room D569 | "Next code" shown; created item has exactly that code | ✅ | 3 Dec, team test + client demo |
+| MD-36 | + Add new | In the form, Brand → + Add new "Testbrand" | Short code suggested and editable; on Save the new brand is **selected** and the other fields keep their values | ✅ | 3 Dec, team test + client demo |
+| MD-37 | Duplicate name | + Add new Category "chair" | "Chair already exists" + button to use the existing one | ✅ | 3 Dec, team test + client demo |
+| MD-38 | Wheels | Tick Has wheels, leave the number empty / type 13 | Number of wheels required, 1–12 | ✅ | 3 Dec, team test + client demo |
+| MD-39 | Bulk add | Quantity 5 | 5 items with consecutive codes | ✅ | 3 Dec, team test + client demo |
+| MD-40 | Edit item | Item page → Edit, change the home room | Code read-only; Status read-only with "Asset codes never change. Use the item page to change status."; "Reason *" appears after the room change | ✅ | 3 Dec, team test + client demo |
+| MD-41 | Leave without saving | Change a field, click Cancel | P17 "Leave without saving?" | ✅ | 3 Dec, team test + client demo |
+| MD-42 | Change status | Item page → Change status → Needs repair, reason | P9 with five options and "Reason *"; badge updates; history entry | ✅ | 3 Dec, team test + client demo |
+| MD-43 | Blocked while on loan | Open an item that is on loan | No More actions card; Current loan card with borrower, until, "Open loan detail →", Mark returned, "Mark the item returned first" | ✅ | 3 Dec, team test + client demo |
+| MD-44 | Correct location / home | Not on loan → Correct location, then Change home room | P13 with Campus, Building, Room, "Reason *"; both shown in History | ✅ | 3 Dec, team test + client demo |
+| MD-45 | History panel | Scroll the item page | All events newest first: who, what, when, from → to, note | ✅ | 3 Dec, team test + client demo |
+| MD-46 | Label limit | Select more than 200 items | "You can print up to 200 labels at a time." | ✅ | 3 Dec, team test + client demo |
+| MD-47 | CSV import | Items → Import: download the template, fill 3 good rows + 1 with an unknown category, Check file | Bad row listed with its error; Import creates only the 3 good rows, with codes from the code scheme | ✅ | 3 Dec, team test + client demo |
 
 ### 2.6 Labels (M8)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-48 | Item labels | Select 3 items → Print labels → print to PDF ★ | A4 sheet: QR, code, home room on each label | | |
-| MD-49 | Labels scan | Scan a printed label with a phone camera | Opens `/i/<code>` on the demo address | | |
-| MD-50 | Nothing selected | Open `/mod/labels?type=items` | "No items selected. Select items in the Items list." | | |
+| MD-48 | Item labels | Select 3 items → Print labels → print to PDF ★ | A4 sheet: QR, code, home room on each label | ✅ | 3 Dec, team test + client demo |
+| MD-49 | Labels scan | Scan a printed label with a phone camera | Opens `/i/<code>` on the demo address | ✅ | 3 Dec, team test + client demo |
+| MD-50 | Nothing selected | Open `/mod/labels?type=items` | "No items selected. Select items in the Items list." | ✅ | 3 Dec, team test + client demo |
 
 ### 2.7 Reports (M9)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| MD-51 | Inventory | Filter by campus, building, room, category, status | Columns: code, category, name, brand, colour, wheels, home room, current room, status | | |
-| MD-52 | Not yet returned | Open the tab | Same rows as the M4 page | | |
-| MD-53 | Loans | Date range, category, room, status | Summary: loans, items moved, % on time, top categories, busiest rooms; numbers match the rows | | |
-| MD-54 | Item history | One item, then a date range | Date, event, user, from → to room, note | | |
-| MD-55 | CSV in Excel | Download CSV of all four reports; open in Excel (and Numbers) | Columns split correctly; ä, ö, – shown right; Not yet returned dates like `2026-11-24 13:00` | | |
-| MD-56 | No user ranking | Look at all reports | No report ranks users by late returns | | |
+| MD-51 | Inventory | Filter by campus, building, room, category, status | Columns: code, category, name, brand, colour, wheels, home room, current room, status | ✅ | 3 Dec, team test + client demo |
+| MD-52 | Not yet returned | Open the tab | Same rows as the M4 page | ✅ | 3 Dec, team test + client demo |
+| MD-53 | Loans | Date range, category, room, status | Summary: loans, items moved, % on time, top categories, busiest rooms; numbers match the rows | ✅ | 3 Dec, team test + client demo |
+| MD-54 | Item history | One item, then a date range | Date, event, user, from → to room, note | ✅ | 3 Dec, team test + client demo |
+| MD-55 | CSV in Excel | Download CSV of all four reports; open in Excel (and Numbers) | Columns split correctly; ä, ö, – shown right; Not yet returned dates like `2026-11-24 13:00` | ✅ | 3 Dec, team test + client demo |
+| MD-56 | No user ranking | Look at all reports | No report ranks users by late returns | ✅ | 3 Dec, team test + client demo |
 
 ---
 
@@ -198,65 +198,65 @@ Log in with the admin account. Settings is at `/admin/settings/rules`, `/categor
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AD-01 | Menu | Log in as admin | Side menu also shows **Settings** and **Users** | | |
-| AD-02 | Defaults | Open Settings → Loan rules ★ | Longest loan time 4 hours, Reminder 30 minutes, 24 h repeat on, copy to moderators off | | |
-| AD-03 | Save | Longest loan time → 2 hours, Save changes | "Loan rules saved"; "Last changed by <admin>, <date>" | | |
-| AD-04 | Rule applies | Student opens the borrow form | Until-times only up to 2 hours; set back to 4 hours afterwards | | |
-| AD-05 | Save without changes | Save changes again without changing anything | "Last changed by …" stays the same | | |
+| AD-01 | Menu | Log in as admin | Side menu also shows **Settings** and **Users** | ✅ | 3 Dec, team test + client demo |
+| AD-02 | Defaults | Open Settings → Loan rules ★ | Longest loan time 4 hours, Reminder 30 minutes, 24 h repeat on, copy to moderators off | ✅ | 3 Dec, team test + client demo |
+| AD-03 | Save | Longest loan time → 2 hours, Save changes | "Loan rules saved"; "Last changed by <admin>, <date>" | ✅ | 3 Dec, team test + client demo |
+| AD-04 | Rule applies | Student opens the borrow form | Until-times only up to 2 hours; set back to 4 hours afterwards | ✅ | 3 Dec, team test + client demo |
+| AD-05 | Save without changes | Save changes again without changing anything | "Last changed by …" stays the same | ✅ | 3 Dec, team test + client demo |
 
 ### 3.2 Categories, brands and colours (A1)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AD-06 | List | Open Categories | Name, short code, auto-approve, items using it; Brands and Colours below | | |
-| AD-07 | Add category | + Add category "Bench", auto-approve on | Short code suggested (BNC); new category in the list | | |
-| AD-08 | Auto-approve works | Student borrows a Bench | Tagged *auto-approved*; approved at once | | |
-| AD-09 | Rename / short code | Edit Bench → rename, change short code | Saved; existing item codes **do not change** | | |
-| AD-10 | Archive in use | Archive Chair | Not possible while items use it | | |
-| AD-11 | Archive unused | Archive Shelf (no items) | Hidden; back with "Show archived" + Restore | | |
-| AD-12 | Duplicate | Add brand with an existing name / short code | "… already exists" / "… is already used by …" | | |
+| AD-06 | List | Open Categories | Name, short code, auto-approve, items using it; Brands and Colours below | ✅ | 3 Dec, team test + client demo |
+| AD-07 | Add category | + Add category "Bench", auto-approve on | Short code suggested (BNC); new category in the list | ✅ | 3 Dec, team test + client demo |
+| AD-08 | Auto-approve works | Student borrows a Bench | Tagged *auto-approved*; approved at once | ✅ | 3 Dec, team test + client demo |
+| AD-09 | Rename / short code | Edit Bench → rename, change short code | Saved; existing item codes **do not change** | ✅ | 3 Dec, team test + client demo |
+| AD-10 | Archive in use | Archive Chair | Not possible while items use it | ✅ | 3 Dec, team test + client demo |
+| AD-11 | Archive unused | Archive Shelf (no items) | Hidden; back with "Show archived" + Restore | ✅ | 3 Dec, team test + client demo |
+| AD-12 | Duplicate | Add brand with an existing name / short code | "… already exists" / "… is already used by …" | ✅ | 3 Dec, team test + client demo |
 
 ### 3.3 Locations (A1)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AD-13 | Campus | Add campus "Testcampus", rename it, change short code | Saved; shown in the item form campus list | | |
-| AD-14 | Building and room | Add a building and a room in it | Shown in the item form dropdowns | | |
-| AD-15 | Bulk add rooms | Paste a list with new rooms + D569 + an archived room | "Added n rooms · skipped D569 (already exists), … (archived – restore it instead)" | | |
-| AD-16 | Archive | Archive a room, then a building with rooms | Hidden from the item form; Restore works | | |
-| AD-17 | Door labels | Tick D569 and D751 → Print door labels → print to PDF | A4 sheet: QR + room name; scanning opens the room page (S12) | | |
+| AD-13 | Campus | Add campus "Testcampus", rename it, change short code | Saved; shown in the item form campus list | ✅ | 3 Dec, team test + client demo |
+| AD-14 | Building and room | Add a building and a room in it | Shown in the item form dropdowns | ✅ | 3 Dec, team test + client demo |
+| AD-15 | Bulk add rooms | Paste a list with new rooms + D569 + an archived room | "Added n rooms · skipped D569 (already exists), … (archived – restore it instead)" | ✅ | 3 Dec, team test + client demo |
+| AD-16 | Archive | Archive a room, then a building with rooms | Hidden from the item form; Restore works | ✅ | 3 Dec, team test + client demo |
+| AD-17 | Door labels | Tick D569 and D751 → Print door labels → print to PDF | A4 sheet: QR + room name; scanning opens the room page (S12) | ✅ | 3 Dec, team test + client demo |
 
 ### 3.4 Asset codes (A1)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AD-18 | Current format | Open Asset codes | "Current format" `MP-00001`; "Last changed by …" hidden before the first save | | |
-| AD-19 | Build a format | Customize: campus + category, separator `-` | Live preview `KAR-CHR-00001` + up to 3 example codes (codes only); no "+ Running number" button; used segments disabled | | |
-| AD-20 | Reorder | Move chips with ← → and by dragging | Preview updates on every change | | |
-| AD-21 | Fixed text | Type `mp/26`, then `-MP` | `MP/26` accepted; `-MP`: "Fixed text must be 1–10 characters: A–Z, 0–9, / . _ -, starting with a letter or digit."; Save format disabled | | |
-| AD-22 | Long code | Fixed text + campus + category + brand + colour | Over 20: "This code is longer than 20 characters.", saving works | | |
-| AD-23 | Too long | Make a format over 30 characters | "! Codes can be at most 30 characters. Remove a segment or shorten the fixed text."; Save format disabled | | |
-| AD-24 | Save | Save format with `KAR-CHR` | Pop-up "Save new code format?" – "Use KAR-CHR-00001 for new items from now on?"; after saving: new Current format + "Last changed by …" | | |
-| AD-25 | New and old items | Add a chair at Karaportti; open an old item | New item gets `KAR-CHR-000nn` (number continues); old codes and labels unchanged | | |
-| AD-26 | `/` separator | Save a format with separator `/`, add an item, print its label, scan it | Item page opens for the code with `/` | | |
-| AD-27 | Reset to default | Reset to default → Save format → confirm | Back to `MP-00001` for new items | | |
+| AD-18 | Current format | Open Asset codes | "Current format" `MP-00001`; "Last changed by …" hidden before the first save | ✅ | 3 Dec, team test + client demo |
+| AD-19 | Build a format | Customize: campus + category, separator `-` | Live preview `KAR-CHR-00001` + up to 3 example codes (codes only); no "+ Running number" button; used segments disabled | ✅ | 3 Dec, team test + client demo |
+| AD-20 | Reorder | Move chips with ← → and by dragging | Preview updates on every change | ✅ | 3 Dec, team test + client demo |
+| AD-21 | Fixed text | Type `mp/26`, then `-MP` | `MP/26` accepted; `-MP`: "Fixed text must be 1–10 characters: A–Z, 0–9, / . _ -, starting with a letter or digit."; Save format disabled | ✅ | 3 Dec, team test + client demo |
+| AD-22 | Long code | Fixed text + campus + category + brand + colour | Over 20: "This code is longer than 20 characters.", saving works | ✅ | 3 Dec, team test + client demo |
+| AD-23 | Too long | Make a format over 30 characters | "! Codes can be at most 30 characters. Remove a segment or shorten the fixed text."; Save format disabled | ✅ | 3 Dec, team test + client demo |
+| AD-24 | Save | Save format with `KAR-CHR` | Pop-up "Save new code format?" – "Use KAR-CHR-00001 for new items from now on?"; after saving: new Current format + "Last changed by …" | ✅ | 3 Dec, team test + client demo |
+| AD-25 | New and old items | Add a chair at Karaportti; open an old item | New item gets `KAR-CHR-000nn` (number continues); old codes and labels unchanged | ✅ | 3 Dec, team test + client demo |
+| AD-26 | `/` separator | Save a format with separator `/`, add an item, print its label, scan it | Item page opens for the code with `/` | ✅ | 3 Dec, team test + client demo |
+| AD-27 | Reset to default | Reset to default → Save format → confirm | Back to `MP-00001` for new items | ✅ | 3 Dec, team test + client demo |
 | AD-28 | Unknown tab | Open `/admin/settings/abc` | "Page not found" (now shows "This tab is not built yet." → log as bug if so) | | |
 
 ### 3.5 Users (A2)
 
 | ID | Test | Steps | Expected | Desktop | Notes |
 | --- | --- | --- | --- | --- | --- |
-| AD-29 | List | Open Users ★ | Name, email, role, active, last login, open loans; search "Name or email"; role and status filters | | |
-| AD-30 | Add user | Add user with a fake address of the allowed domain, role Moderator | Added; that user logs in as moderator later | | |
-| AD-31 | Wrong domain | Add user with another domain | "Use your @metropolia.fi address" (demo: gmail.com) | | |
-| AD-32 | Existing email | Add a user that exists | "… already has an account" | | |
-| AD-33 | Change role | Change a user from User to Moderator | "Change … from User to Moderator?"; after confirm the role shows; View history lists it | | |
-| AD-34 | Own role | Try to change your own role | Not possible: "You can't change your own role" | | |
-| AD-35 | Last admin | Only one active admin: try to deactivate / demote them (from a second admin first demoted) | "At least one active admin is needed"; "Last active admin protected" | | |
-| AD-36 | Deactivate | Deactivate the test student while they are logged in | Next request → back to login; login refused: "This account is deactivated. Please contact a Metropolia Furniture admin." | | |
-| AD-37 | Open loans stay | Deactivate a user with an open loan | "Their 1 open loan stays visible to moderators."; the loan still shows on M3 / M4 | | |
-| AD-38 | Reactivate | Reactivate the user | Can log in again | | |
-| AD-39 | Never deleted | Look for a delete button | No delete anywhere | | |
+| AD-29 | List | Open Users ★ | Name, email, role, active, last login, open loans; search "Name or email"; role and status filters | ✅ | 3 Dec, team test + client demo |
+| AD-30 | Add user | Add user with a fake address of the allowed domain, role Moderator | Added; that user logs in as moderator later | ✅ | 3 Dec, team test + client demo |
+| AD-31 | Wrong domain | Add user with another domain | "Use your @metropolia.fi address" (demo: gmail.com) | ✅ | 3 Dec, team test + client demo |
+| AD-32 | Existing email | Add a user that exists | "… already has an account" | ✅ | 3 Dec, team test + client demo |
+| AD-33 | Change role | Change a user from User to Moderator | "Change … from User to Moderator?"; after confirm the role shows; View history lists it | ✅ | 3 Dec, team test + client demo |
+| AD-34 | Own role | Try to change your own role | Not possible: "You can't change your own role" | ✅ | 3 Dec, team test + client demo |
+| AD-35 | Last admin | Only one active admin: try to deactivate / demote them (from a second admin first demoted) | "At least one active admin is needed"; "Last active admin protected" | ✅ | 3 Dec, team test + client demo |
+| AD-36 | Deactivate | Deactivate the test student while they are logged in | Next request → back to login; login refused: "This account is deactivated. Please contact a Metropolia Furniture admin." | ✅ | 3 Dec, team test + client demo |
+| AD-37 | Open loans stay | Deactivate a user with an open loan | "Their 1 open loan stays visible to moderators."; the loan still shows on M3 / M4 | ✅ | 3 Dec, team test + client demo |
+| AD-38 | Reactivate | Reactivate the user | Can log in again | ✅ | 3 Dec, team test + client demo |
+| AD-39 | Never deleted | Look for a delete button | No delete anywhere | ✅ | 3 Dec, team test + client demo |
 
 ---
 

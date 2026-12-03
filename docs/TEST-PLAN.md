@@ -158,4 +158,32 @@ Log in with the moderator account unless the test says otherwise. Results go in 
 | MD-35 | Add one item | Items → Add: Chair, home room D569 | "Next code" shown; created item has exactly that code | | |
 | MD-36 | + Add new | In the form, Brand → + Add new "Testbrand" | Short code suggested and editable; on Save the new brand is **selected** and the other fields keep their values | | |
 | MD-37 | Duplicate name | + Add new Category "chair" | "Chair already exists" + button to use the existing one | | |
-| MD-38 | Wheels | Tick Has wheels, leave the number empty /
+| MD-38 | Wheels | Tick Has wheels, leave the number empty / type 13 | Number of wheels required, 1–12 | | |
+| MD-39 | Bulk add | Quantity 5 | 5 items with consecutive codes | | |
+| MD-40 | Edit item | Item page → Edit, change the home room | Code read-only; Status read-only with "Asset codes never change. Use the item page to change status."; "Reason *" appears after the room change | | |
+| MD-41 | Leave without saving | Change a field, click Cancel | P17 "Leave without saving?" | | |
+| MD-42 | Change status | Item page → Change status → Needs repair, reason | P9 with five options and "Reason *"; badge updates; history entry | | |
+| MD-43 | Blocked while on loan | Open an item that is on loan | No More actions card; Current loan card with borrower, until, "Open loan detail →", Mark returned, "Mark the item returned first" | | |
+| MD-44 | Correct location / home | Not on loan → Correct location, then Change home room | P13 with Campus, Building, Room, "Reason *"; both shown in History | | |
+| MD-45 | History panel | Scroll the item page | All events newest first: who, what, when, from → to, note | | |
+| MD-46 | Label limit | Select more than 200 items | "You can print up to 200 labels at a time." | | |
+| MD-47 | CSV import | Items → Import: download the template, fill 3 good rows + 1 with an unknown category, Check file | Bad row listed with its error; Import creates only the 3 good rows, with codes from the code scheme | | |
+
+### 2.6 Labels (M8)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-48 | Item labels | Select 3 items → Print labels → print to PDF ★ | A4 sheet: QR, code, home room on each label | | |
+| MD-49 | Labels scan | Scan a printed label with a phone camera | Opens `/i/<code>` on the demo address | | |
+| MD-50 | Nothing selected | Open `/mod/labels?type=items` | "No items selected. Select items in the Items list." | | |
+
+### 2.7 Reports (M9)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| MD-51 | Inventory | Filter by campus, building, room, category, status | Columns: code, category, name, brand, colour, wheels, home room, current room, status | | |
+| MD-52 | Not yet returned | Open the tab | Same rows as the M4 page | | |
+| MD-53 | Loans | Date range, category, room, status | Summary: loans, items moved, % on time, top categories, busiest rooms; numbers match the rows | | |
+| MD-54 | Item history | One item, then a date range | Date, event, user, from → to room, note | | |
+| MD-55 | CSV in Excel | Download CSV of all four reports; open in Excel (and Numbers) | Columns split correctly; ä, ö, – shown right; Not yet returned dates like `2026-11-24 13:00` | | |
+| MD-56 | No user ranking | Look at all reports | No report ranks users by late returns | | |

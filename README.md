@@ -19,10 +19,10 @@ Built by a four-person student team for Metropolia University of Applied Science
 | Part      | Choice                                     |
 | --------- | ------------------------------------------ |
 | Frontend  | React 18, Vite, Tailwind CSS, React Router |
-| Backend   | Node.js 20, Express, Prisma ORM            |
+| Backend   | Node.js 24, Express, Prisma ORM            |
 | Database  | PostgreSQL 16                              |
 | Local dev | Docker Compose: PostgreSQL + Mailpit       |
-| Delivery  | Docker image + `docker-compose.yml`        |
+| Delivery  | Docker image + `docker-compose.prod.yml`   |
 
 ## Repository layout
 
@@ -37,10 +37,14 @@ managing-furniture/
 
 > Setup instructions are added as the backend and frontend scaffolds are merged.
 
-Requirements: Node.js 20, Docker Desktop, Git.
+Requirements: Node.js 24, Docker Desktop, Git.
 
 1. Clone the repository and switch to `dev`.
 2. Copy `.env.example` to `.env` and fill in the values.
+
+## Install on a server
+
+To run the app on a server (for example at Metropolia), follow the [install guide](docs/INSTALL.md): requirements, installation with Docker, settings, updates, backups and troubleshooting.
 
 ## How we work
 

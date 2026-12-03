@@ -7,6 +7,9 @@ For administrators who install and run the app on a server. Last verified with v
 - [Requirements](#requirements)
 - [Install the app](#install-the-app)
 - [Environment variable reference](#environment-variable-reference)
+- [Update to a new version](#update-to-a-new-version)
+- [Back up the database](#back-up-the-database)
+- [Restore the database from a backup](#restore-the-database-from-a-backup)
 
 ## Requirements
 
@@ -162,3 +165,96 @@ All settings are environment variables in the `.env` file next to `docker-compos
 | `MAILGUN_API_KEY`, `MAILGUN_DOMAIN` | no                          | –         | –                                                       | Only for `MAIL_TRANSPORT=mailgun` (the demo server). Leave empty.                                    |
 
 If a required value is missing or wrong, the app does not start. `docker compose -f docker-compose.prod.yml logs app` shows `Invalid environment variables` with the names to fix (never their values).
+
+## Update to a new version
+
+**Purpose:** install a newer version of the app and keep all data.
+
+**Before you start:** [back up the database](#back-up-the-database). Read the new version's release notes and its `.env.example`: a new version can add environment variables.
+
+1. Get the code of the new version, the same way as in [Install the app](#install-the-app), step 1:
+   - **Downloaded zip:** unzip the new version into a new folder and copy your `.env` into it.
+   - **Cloned with Git:** in the existing folder, run `git fetch --tags` and then `git checkout <new version>`, e.g. `git checkout v1.1`.
+2. Add any new variables from the new `.env.example` to your `.env`.
+3. In the folder of the new version, build and restart:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+
+   The app updates the database structure by itself when it starts. The data stays in the same database volume, also when the new version is in a new folder.
+
+4. After one minute, check that both containers are `healthy`:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml ps
+   ```
+
+**Expected result:** the new version is running, and all items, loans, users and settings are as before.
+
+**If it fails:** run `docker compose -f docker-compose.prod.yml logs app` and look for the error. To go back, get the code of the previous version, [restore the backup](#restore-the-database-from-a-backup) you made before the update, and start the app again.
+
+## Back up the database
+
+**Purpose:** save a copy of all data (items, loans, users, settings) to a file.
+
+**Before you start:** the app and the database are running. The app does not make backups by itself. To make them regularly, schedule these commands with your server's usual tools.
+
+1. Write the backup to a file inside the database container:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml exec db pg_dump -U mf -d managing_furniture --format=custom --file=/tmp/backup.dump
+   ```
+
+2. Copy it out of the container. Put today's date in the file name:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml cp db:/tmp/backup.dump ./managing-furniture-YYYY-MM-DD.dump
+   ```
+
+3. Delete the copy inside the container:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml exec db rm /tmp/backup.dump
+   ```
+
+4. Store the file somewhere safe, away from this server. It contains personal data (names and email addresses of users).
+
+**Expected result:** a `.dump` file larger than 0 bytes. The app keeps running during the backup.
+
+**If it fails:** check that `docker compose -f docker-compose.prod.yml ps` shows `db` as `healthy`, then try again.
+
+## Restore the database from a backup
+
+**Purpose:** replace the current data with the data from a backup file.
+
+**Before you start:** everything saved after the backup is lost, including loans and items added since then. If unsure, [back up the current database](#back-up-the-database) first.
+
+1. Stop the app, so nobody changes data during the restore:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml stop app
+   ```
+
+2. Copy the backup file into the database container:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml cp ./managing-furniture-YYYY-MM-DD.dump db:/tmp/restore.dump
+   ```
+
+3. Restore it. This replaces the current tables with the ones in the backup:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml exec db pg_restore -U mf -d managing_furniture --clean --if-exists --no-owner /tmp/restore.dump
+   ```
+
+4. Delete the copy inside the container and start the app again:
+
+   ```sh
+   docker compose -f docker-compose.prod.yml exec db rm /tmp/restore.dump
+   docker compose -f docker-compose.prod.yml up -d
+   ```
+
+**Expected result:** after one minute both containers are `healthy`, and the app shows the data from the backup. If the backup is from an older version, the app updates the database structure when it starts.
+
+**If it fails:** if `pg_restore` prints errors, run `docker compose -f docker-compose.prod.yml logs db` and check that the file is a backup made with the commands above (`--format=custom`).

@@ -308,8 +308,8 @@ Severity: **High** = a main path does not work or a security rule is broken (fix
 
 | Bug | Test ID | Summary | Severity | Owner | Fix branch / PR | Status | Re-tested |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | SE-13 | A broken item address (`/api/items/%E0`) returns 500 instead of 400; no data leaks | Low | Kaji | – | Open (add Trello card) | |
-| 2 | MD-17 | Client feedback (Sebastian, 3 Dec demo): the Requests page shows only times ("until 14:00", "sent 9:58"); show the date for every item too | Medium | Miraj | – | Open (needs team agreement: changes the M2 screen) | |
+| 1 | SE-13 | A broken item address (`/api/items/%E0`) returns 500 instead of 400; no data leaks | Low | Kaji | – | Open (reported in team chat, 3 Dec) | |
+| 2 | MD-17 | Client feedback (Sebastian, 3 Dec demo): the Requests page shows only times ("until 14:00", "sent 9:58"); show the date for every item too | Medium | Miraj | – | Open (reported in team chat, 3 Dec) | |
 
 ## 7. Summary
 

@@ -187,3 +187,73 @@ Log in with the moderator account unless the test says otherwise. Results go in 
 | MD-54 | Item history | One item, then a date range | Date, event, user, from → to room, note | | |
 | MD-55 | CSV in Excel | Download CSV of all four reports; open in Excel (and Numbers) | Columns split correctly; ä, ö, – shown right; Not yet returned dates like `2026-11-24 13:00` | | |
 | MD-56 | No user ranking | Look at all reports | No report ranks users by late returns | | |
+
+---
+
+## 3. Admin (desktop)
+
+Log in with the admin account. Settings is at `/admin/settings/rules`, `/categories`, `/locations` and `/codes`.
+
+### 3.1 Loan rules (A1)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AD-01 | Menu | Log in as admin | Side menu also shows **Settings** and **Users** | | |
+| AD-02 | Defaults | Open Settings → Loan rules ★ | Longest loan time 4 hours, Reminder 30 minutes, 24 h repeat on, copy to moderators off | | |
+| AD-03 | Save | Longest loan time → 2 hours, Save changes | "Loan rules saved"; "Last changed by <admin>, <date>" | | |
+| AD-04 | Rule applies | Student opens the borrow form | Until-times only up to 2 hours; set back to 4 hours afterwards | | |
+| AD-05 | Save without changes | Save changes again without changing anything | "Last changed by …" stays the same | | |
+
+### 3.2 Categories, brands and colours (A1)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AD-06 | List | Open Categories | Name, short code, auto-approve, items using it; Brands and Colours below | | |
+| AD-07 | Add category | + Add category "Bench", auto-approve on | Short code suggested (BNC); new category in the list | | |
+| AD-08 | Auto-approve works | Student borrows a Bench | Tagged *auto-approved*; approved at once | | |
+| AD-09 | Rename / short code | Edit Bench → rename, change short code | Saved; existing item codes **do not change** | | |
+| AD-10 | Archive in use | Archive Chair | Not possible while items use it | | |
+| AD-11 | Archive unused | Archive Shelf (no items) | Hidden; back with "Show archived" + Restore | | |
+| AD-12 | Duplicate | Add brand with an existing name / short code | "… already exists" / "… is already used by …" | | |
+
+### 3.3 Locations (A1)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AD-13 | Campus | Add campus "Testcampus", rename it, change short code | Saved; shown in the item form campus list | | |
+| AD-14 | Building and room | Add a building and a room in it | Shown in the item form dropdowns | | |
+| AD-15 | Bulk add rooms | Paste a list with new rooms + D569 + an archived room | "Added n rooms · skipped D569 (already exists), … (archived – restore it instead)" | | |
+| AD-16 | Archive | Archive a room, then a building with rooms | Hidden from the item form; Restore works | | |
+| AD-17 | Door labels | Tick D569 and D751 → Print door labels → print to PDF | A4 sheet: QR + room name; scanning opens the room page (S12) | | |
+
+### 3.4 Asset codes (A1)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AD-18 | Current format | Open Asset codes | "Current format" `MP-00001`; "Last changed by …" hidden before the first save | | |
+| AD-19 | Build a format | Customize: campus + category, separator `-` | Live preview `KAR-CHR-00001` + up to 3 example codes (codes only); no "+ Running number" button; used segments disabled | | |
+| AD-20 | Reorder | Move chips with ← → and by dragging | Preview updates on every change | | |
+| AD-21 | Fixed text | Type `mp/26`, then `-MP` | `MP/26` accepted; `-MP`: "Fixed text must be 1–10 characters: A–Z, 0–9, / . _ -, starting with a letter or digit."; Save format disabled | | |
+| AD-22 | Long code | Fixed text + campus + category + brand + colour | Over 20: "This code is longer than 20 characters.", saving works | | |
+| AD-23 | Too long | Make a format over 30 characters | "! Codes can be at most 30 characters. Remove a segment or shorten the fixed text."; Save format disabled | | |
+| AD-24 | Save | Save format with `KAR-CHR` | Pop-up "Save new code format?" – "Use KAR-CHR-00001 for new items from now on?"; after saving: new Current format + "Last changed by …" | | |
+| AD-25 | New and old items | Add a chair at Karaportti; open an old item | New item gets `KAR-CHR-000nn` (number continues); old codes and labels unchanged | | |
+| AD-26 | `/` separator | Save a format with separator `/`, add an item, print its label, scan it | Item page opens for the code with `/` | | |
+| AD-27 | Reset to default | Reset to default → Save format → confirm | Back to `MP-00001` for new items | | |
+| AD-28 | Unknown tab | Open `/admin/settings/abc` | "Page not found" (now shows "This tab is not built yet." → log as bug if so) | | |
+
+### 3.5 Users (A2)
+
+| ID | Test | Steps | Expected | Desktop | Notes |
+| --- | --- | --- | --- | --- | --- |
+| AD-29 | List | Open Users ★ | Name, email, role, active, last login, open loans; search "Name or email"; role and status filters | | |
+| AD-30 | Add user | Add user with a fake address of the allowed domain, role Moderator | Added; that user logs in as moderator later | | |
+| AD-31 | Wrong domain | Add user with another domain | "Use your @metropolia.fi address" (demo: gmail.com) | | |
+| AD-32 | Existing email | Add a user that exists | "… already has an account" | | |
+| AD-33 | Change role | Change a user from User to Moderator | "Change … from User to Moderator?"; after confirm the role shows; View history lists it | | |
+| AD-34 | Own role | Try to change your own role | Not possible: "You can't change your own role" | | |
+| AD-35 | Last admin | Only one active admin: try to deactivate / demote them (from a second admin first demoted) | "At least one active admin is needed"; "Last active admin protected" | | |
+| AD-36 | Deactivate | Deactivate the test student while they are logged in | Next request → back to login; login refused: "This account is deactivated. Please contact a Metropolia Furniture admin." | | |
+| AD-37 | Open loans stay | Deactivate a user with an open loan | "Their 1 open loan stays visible to moderators."; the loan still shows on M3 / M4 | | |
+| AD-38 | Reactivate | Reactivate the user | Can log in again | | |
+| AD-39 | Never deleted | Look for a delete button | No delete anywhere | | |

@@ -103,7 +103,7 @@ Log in with the moderator account unless the test says otherwise. Results go in 
 | --- | --- | --- | --- | --- | --- |
 | MD-01 | Staff home | Log in as moderator ★ | Opens the **Dashboard** (`/mod`), not My loans | | |
 | MD-02 | Side menu | Look at the menu | Dashboard, Requests, Not yet returned, Items, Reports; **no** Settings or Users; badge numbers on Requests and Not yet returned | | |
-| MD-03 | Admin page as moderator | Open `/admin/settings/loan-rules` | "You don't have access to this page" + "This page is only for admins." | | |
+| MD-03 | Admin page as moderator | Open `/admin/settings/rules` | "You don't have access to this page" + "This page is only for admins." | | |
 | MD-04 | Moderator page as student | Student opens `/mod` on the phone | "You don't have access to this page" + "This page is only for moderators and admins." + Back to my loans | | |
 | MD-05 | Unknown page | Open `/mod/abc` | "Page not found" + Back to dashboard | | |
 | MD-06 | Profile | Menu → Profile → change name → Save | S11 form inside the desktop layout; the side menu stays | | |

@@ -63,3 +63,55 @@ Tap **Go to my loans** to see the request on your home page.
 - **Request decided**: a moderator approved or declined an item.
 - **Reminder**: shortly before the until-time.
 - **Not yet returned**: the until-time has passed. This email repeats every 24 hours until the item is returned.
+
+## Returning furniture
+
+Items go back to their **home room**, the room they came from. You return them by scanning the
+QR sticker next to the room's door first, and then each item. The room cannot be typed: it must be scanned.
+Item codes can still be typed.
+
+There are two ways to start.
+
+### Way A: from My loans
+
+1. On **My loans**, tap **Return items** on the loan.
+2. **Step 1: scan the room.** The app tells you where to go, for example
+   "Go to the home room D569 and scan the QR sticker next to the door."
+   Scan the door sticker.
+   - Wrong room? The app says which rooms the items belong in. Go there and scan again.
+   - Camera blocked? The app asks you to allow camera access in your browser. Without the camera you
+     cannot scan the room. Allow it in your browser settings and try again.
+
+### Way B: scan the door sticker with your phone camera
+
+1. In the home room, scan the QR sticker next to the door with your phone's own camera.
+2. The room page opens, for example "Room D569 · Karaportti · Building D".
+   - If you have items that belong in this room: tap **Return items to this room**. The room counts as
+     scanned, so you go straight to step 2.
+   - If you have nothing to return here, the page says "To borrow, scan the sticker on the furniture itself."
+
+If you have items from several loans for the same room, the room page opens the loan that is due first.
+For the next loan, scan the door sticker again.
+
+### Step 2: scan each item
+
+The page shows **In room D569 ✓** and the list of items to return.
+
+1. Scan the sticker on each item, or tap **Type the code instead** and type the code, then tap **Add**.
+2. Each item changes from **Not scanned yet** to **Returned ✓**. The counter shows, for example, "2 of 3 scanned".
+3. Tap **Finish return**.
+   - If some items are not scanned yet, the app asks **Finish return?**. Tap **Keep scanning** to go on,
+     or **Finish anyway** to keep those items on your loan for now.
+
+### Return done
+
+- **"All 3 items are back in D569. Thank you!"** The loan is closed.
+- If some items are still out, the page lists them and their due time. Return them before then,
+  otherwise a moderator will contact you.
+
+Tap **Back to my loans**.
+
+Items from one loan can belong in different home rooms. Return the items for each room separately:
+scan that room's door sticker, then its items.
+
+If you cannot return an item yourself, ask a moderator. A moderator can mark it returned.

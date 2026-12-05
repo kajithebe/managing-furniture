@@ -33,4 +33,11 @@ COPY --from=client /app/client/dist /app/client/dist
 # Do not run as root.
 USER node
 EXPOSE 3000
+
+# Docker marks the container unhealthy when GET /api/health stops answering.
+# The image has no curl, so Node's own fetch makes the request.
+# start-period: the migrations and seed run first on every start.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD node -e "fetch('http://localhost:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
 CMD ["sh", "scripts/start.sh"]

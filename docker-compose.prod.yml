@@ -1,0 +1,45 @@
+# Production: the app and its PostgreSQL database, e.g. on Metropolia's server.
+# Values come from the .env file next to this file (see docs/INSTALL.md).
+# Start:  docker compose -f docker-compose.prod.yml up -d --build
+# Stop:   docker compose -f docker-compose.prod.yml down   (the data stays in the db_data volume)
+# Local development uses docker-compose.yml instead.
+name: managing-furniture-prod
+
+services:
+  app:
+    build: .
+    image: managing-furniture
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      # The app always listens on 3000 inside the container. To use another port on the
+      # server, change the left number under "ports".
+      PORT: 3000
+      # The database is the "db" service below, so this replaces DATABASE_URL from .env.
+      DATABASE_URL: postgresql://mf:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/managing_furniture?schema=public
+    ports:
+      - '3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mf
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: managing_furniture
+      TZ: Europe/Helsinki
+    # No "ports": only the app can reach the database.
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mf -d managing_furniture']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

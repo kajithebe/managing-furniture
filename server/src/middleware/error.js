@@ -54,6 +54,12 @@ export function errorHandler(err, req, res, next) {
     status = 400;
     code = 'INVALID_JSON';
     message = 'Request body is not valid JSON.';
+  } else if (err instanceof URIError && err.status === 400) {
+    // Express could not decode a part of the address, e.g. /api/items/%E0.
+    // The client sent a broken address, so this is a 400, not a server error.
+    status = 400;
+    code = 'INVALID_URL';
+    message = 'The address is not valid.';
   }
 
   if (status >= 500) {

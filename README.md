@@ -19,10 +19,10 @@ Built by a four-person student team for Metropolia University of Applied Science
 | Part      | Choice                                     |
 | --------- | ------------------------------------------ |
 | Frontend  | React 18, Vite, Tailwind CSS, React Router |
-| Backend   | Node.js 20, Express, Prisma ORM            |
+| Backend   | Node.js 24, Express, Prisma ORM            |
 | Database  | PostgreSQL 16                              |
 | Local dev | Docker Compose: PostgreSQL + Mailpit       |
-| Delivery  | Docker image + `docker-compose.yml`        |
+| Delivery  | Docker image + `docker-compose.prod.yml`   |
 
 ## Repository layout
 
@@ -30,17 +30,73 @@ Built by a four-person student team for Metropolia University of Applied Science
 managing-furniture/
 ├── client/   React frontend
 ├── server/   Express API, Prisma schema, background jobs
-└── docs/     Architecture, API and install guides
+└── docs/     Install guide and user guides (docs/guides/)
 ```
 
-## Getting started
+## User guides
 
-> Setup instructions are added as the backend and frontend scaffolds are merged.
+How to use the app, per role:
 
-Requirements: Node.js 20, Docker Desktop, Git.
+- [Student guide](docs/guides/STUDENT.md): borrowing and returning furniture
+- [Moderator guide](docs/guides/MODERATOR.md): dashboard, requests, not yet returned, items, labels, reports
+- [Admin guide](docs/guides/ADMIN.md): settings, asset codes, users
 
-1. Clone the repository and switch to `dev`.
-2. Copy `.env.example` to `.env` and fill in the values.
+Start from the [guides index](docs/guides/README.md), which also explains logging in.
+
+## Run it locally
+
+Requirements: Node.js 24 (see `.nvmrc`), Docker Desktop, Git.
+
+1. Clone the repository and switch to `dev`:
+
+   ```bash
+   git clone https://github.com/kajithebe/managing-furniture.git
+   cd managing-furniture
+   git switch dev
+   ```
+
+2. Copy `.env.example` to `.env` in the repository root. The example values work for local development.
+   Set `INITIAL_ADMIN_EMAIL` to your own @metropolia.fi address, so you become the first admin.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Start PostgreSQL and Mailpit (Docker Desktop must be running):
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. Start the server (http://localhost:3000). The first time, create the tables and add the seed data;
+   `db:seed:demo` also adds demo rooms and items:
+
+   ```bash
+   cd server
+   npm install
+   npm run db:migrate
+   npm run db:seed:demo
+   npm run dev
+   ```
+
+5. In a second terminal, start the client:
+
+   ```bash
+   cd client
+   npm install
+   npm run dev
+   ```
+
+6. Open http://localhost:5173 and log in with your @metropolia.fi address. No real email is sent locally:
+   the login code arrives in Mailpit at http://localhost:8025.
+
+After pulling new code, run `npm install` and `npm run db:migrate` in `server/` again, and `npm install` in `client/`.
+
+Server tests: `npm test` in `server/`. Lint: `npm run lint` in `server/` or `client/`.
+
+## Install on a server
+
+To run the app on a server (for example at Metropolia), follow the [install guide](docs/INSTALL.md): requirements, installation with Docker, settings, updates, backups and troubleshooting.
 
 ## How we work
 

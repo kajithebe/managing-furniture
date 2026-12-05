@@ -1,11 +1,17 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useWaitingCount } from '../../features/requests/useWaitingCount.js';
+import { useMenuCounts } from '../../features/dashboard/useMenuCounts.js';
 import { useAuth } from '../../hooks/useAuth.js';
 
 // Menu from design-screens M1/M2 (moderator) and A2 (admin).
 const MODERATOR_ITEMS = [
   { label: 'Dashboard', to: '/mod', exact: true },
-  { label: 'Requests', to: '/mod/requests', countKey: 'waiting' },
+  // M3 Loan detail belongs to Requests ("Requests / Aino Virtanen").
+  {
+    label: 'Requests',
+    to: '/mod/requests',
+    countKey: 'waiting',
+    match: ['/mod/requests', '/mod/loans'],
+  },
   { label: 'Not yet returned', to: '/mod/overdue', countKey: 'notYetReturned' },
   // M8 Print labels belongs to Items ("Items / Print labels").
   { label: 'Items', to: '/mod/items', match: ['/mod/items', '/mod/labels'] },
@@ -51,10 +57,8 @@ export default function DesktopLayout({ children }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
-  // MF-15: Requests count from the requests API.
-  // TODO(MF-31): all menu counts (incl. Not yet returned) from GET /api/moderator/dashboard.
-  const waiting = useWaitingCount(pathname);
-  const counts = { waiting };
+  // "Requests" and "Not yet returned" counts, from GET /api/moderator/dashboard (MF-31).
+  const counts = useMenuCounts(pathname);
 
   // logout() ends the session on the server and clears the user in the whole app
   // (it treats a failed request as logged out too). Then go to the login page.

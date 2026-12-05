@@ -38,10 +38,15 @@ function LabelBox({ qrImage, alt, size, children }) {
 }
 
 // M8 item label: "MP-00123", "Chair", "Home: D569"
+// The code is never cut off: a long code (up to 30 characters, MF-21) wraps onto the next
+// line, at a "-" when it can, so the whole code can still be typed in by hand.
 function ItemLabel({ label, layout }) {
   return (
     <LabelBox qrImage={label.qrImage} alt={`QR code for ${label.code}`} size={layout.qr}>
-      <p className="font-mono font-semibold text-ink" style={{ fontSize: layout.code }}>
+      <p
+        className="font-mono font-semibold leading-tight text-ink [overflow-wrap:anywhere]"
+        style={{ fontSize: layout.code }}
+      >
         {label.code}
       </p>
       <p className="truncate text-muted" style={{ fontSize: layout.text }}>

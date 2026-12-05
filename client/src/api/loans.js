@@ -14,3 +14,10 @@ export function getMyLoans(options) {
 export function createLoan(body) {
   return api.post('/loans', body);
 }
+
+// S9 Return: POST /api/loans/:id/return → the loan (same shape as above).
+// body: { roomQrToken, itemCodes }. The door QR must be scanned; a body with roomId is refused.
+// Show error.message for errors.
+export function returnItems(loanId, body) {
+  return api.post(`/loans/${encodeURIComponent(loanId)}/return`, body);
+}
